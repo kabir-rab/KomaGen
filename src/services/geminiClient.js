@@ -144,9 +144,7 @@ Required JSON schema:
     'gemini-2.0-flash',
     apiKey,
     {
-      contents: [{ parts: [{ text: `${systemPrompt}
-
-Story idea: ${storyPrompt}` }] }],
+      contents: [{ parts: [{ text: `${systemPrompt}\n\nStory idea: ${storyPrompt}` }] }],
       generationConfig: { responseMimeType: 'application/json' }
     },
     'Generate Comic Script (Stage 1)'
@@ -187,8 +185,7 @@ export async function generateComicPage({ apiKey, script, pageData, heroImageBas
 
   const panelInstructions = (pageData.panels || [])
     .map((p) => `Panel ${p.panel} (${p.camera}): ${p.action} ${p.dialogue ? `Speech bubble: "${p.dialogue}"` : '(silent)'}`)
-    .join('
-');
+    .join('\n');
 
   const prompt = `Draw manga comic Page ${pageData.page_number} of ${script.pages.length}.
 CRITICAL CONSISTENCY: The main hero MUST look identical to the attached character reference sheet (same face, hair, outfit, proportions).
