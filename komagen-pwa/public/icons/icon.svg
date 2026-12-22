@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0A0A0C"/>
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="#141418" stroke="#7C5CFC" stroke-width="10"/>
+  <path d="M128 112h256v128H128zM128 272h120v128H128zM268 272h116v128H268z" fill="#7C5CFC" fill-opacity="0.2" stroke="#F4F4F6" stroke-width="12" stroke-linejoin="round"/>
+  <text x="256" y="198" font-family="sans-serif" font-weight="800" font-size="76" text-anchor="middle" fill="#F4F4F6">KOMA</text>
+</svg>
