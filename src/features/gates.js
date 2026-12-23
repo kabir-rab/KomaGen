@@ -77,55 +77,6 @@ export function canUnlockHeroStep2() {
   return hasHeroBase() && hasValidHeroName();
 }
 
-export function syncHeroStepLocks() {
-  const unlocked = canUnlockHeroStep2();
-  const active = unlocked ? state.heroStep : 1;
-  state.heroStep = active;
-
-  const subtitles = {
-    1: unlocked ? 'Step 1 of 3: Base ready — continue to Customize or Confirm.' : 'Step 1 of 3: Lock a safe name and create your hero base.',
-    2: 'Step 2 of 3: Optional tweaks (face locked).',
-    3: 'Step 3 of 3: Hero locked and ready for Story Studio.'
-  };
-  const subEl = document.getElementById('heroFlowSubtitle');
-  if (subEl) subEl.textContent = subtitles[active] || subtitles[1];
-
-  const gateMsg = document.getElementById('step1GateMsg');
-  if (gateMsg) {
-    if (!hasValidHeroName()) {
-      gateMsg.textContent = 'Enter a safe hero name first.';
-      gateMsg.className = 'text-[11px] text-rose-300';
-    } else if (!hasHeroBase()) {
-      gateMsg.textContent = 'Generate or convert your hero base to unlock Step 2.';
-      gateMsg.className = 'text-[11px] text-amber-300';
-    } else {
-      gateMsg.textContent = 'Base verified — Step 2 & 3 unlocked.';
-      gateMsg.className = 'text-[11px] text-emerald-400';
-    }
-  }
-
-  const step1Next = document.getElementById('step1NextBtn');
-  const step2Next = document.getElementById('step2NextBtn');
-  const quickCreate = document.getElementById('heroQuickCreateBtn');
-  if (step1Next) step1Next.disabled = !unlocked;
-  if (step2Next) step2Next.disabled = !unlocked;
-  if (quickCreate) quickCreate.disabled = !unlocked;
-
-  [1, 2, 3].forEach(i => {
-    const panel = document.getElementById('hero-step-' + i);
-    const btn = document.getElementById('heroStepBtn' + i);
-    const isAllowed = i === 1 || unlocked;
-    if (panel) panel.classList.toggle('hidden', i !== active);
-    if (btn) {
-      btn.disabled = !isAllowed;
-      btn.className = i === active
-        ? 'py-2 rounded-lg font-medium transition bg-[#7C5CFC] text-white'
-        : !isAllowed
-        ? 'py-2 rounded-lg font-medium transition text-zinc-600 opacity-50 cursor-not-allowed'
-        : 'py-2 rounded-lg font-medium transition text-zinc-400 hover:text-white';
-    }
-  });
-}
 
 export function setStoryStep(n) {
   if (n > 1 && !state.draftScript) {

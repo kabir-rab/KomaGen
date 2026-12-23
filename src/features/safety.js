@@ -2,7 +2,6 @@ import { addLog } from './console.js';
 import { state } from './state.js';
 import { persistHero } from './storage.js';
 import { syncHeroSummary } from './reset.js';
-import { syncHeroStepLocks } from './gates.js';
 
 export // ==================== MULTILINGUAL SAFETY & CONTENT GUARD ====================
 const SAFETY_TERMS = {
@@ -149,7 +148,6 @@ export function onHeroNameInput() {
     hint.classList.add('hidden');
   }
   syncHeroSummary();
-  syncHeroStepLocks();
 }
 
 export function checkStoryPromptLive() {

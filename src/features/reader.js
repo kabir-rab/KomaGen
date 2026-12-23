@@ -1,22 +1,6 @@
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
-import { MOCK_COMIC_PAGES } from './library.js';
 import { refreshIcons } from './gates.js';
-
-export function ensureActiveStoryForReader() {
-  if (!state.activeStory || !Array.isArray(state.activeStory.pages) || !state.activeStory.pages.length) {
-    if (state.stories?.length) {
-      state.activeStory = state.stories[0];
-    } else {
-      state.activeStory = {
-        title: state.draftScript?.title || 'Neon Seed (Sample)',
-        isRTL: state.isRTL,
-        pages: MOCK_COMIC_PAGES,
-        pageLayouts: ['Splash Opener', 'Action Grid', 'Dramatic Split', 'Horizon Finale']
-      };
-    }
-  }
-}
 
 export function getTotalSlides() {
   const n = state.activeStory?.pages?.length || 0;
@@ -88,7 +72,6 @@ export function adjustZoom(delta) {
 }
 
 export function buildReaderSlides() {
-  ensureActiveStoryForReader();
   const track = document.getElementById('readerTrack');
   if (!track) return;
   const story = state.activeStory;
@@ -231,6 +214,10 @@ export function onScrubberCommit(val) {
 }
 
 export function renderReader() {
+  const hasStory = Boolean(state.activeStory?.pages?.length);
+  document.getElementById('readerEmpty').classList.toggle('hidden', hasStory);
+  document.getElementById('readerViewport').classList.toggle('hidden', !hasStory);
+  if (!hasStory) return;
   buildReaderSlides();
   goToReaderSlide(state.readerSlide || 0, false);
 }

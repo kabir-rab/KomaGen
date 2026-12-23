@@ -1,3 +1,4 @@
+import { LOG_EVENT } from './uiEvents.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
 
@@ -20,6 +21,7 @@ export function copyLogs() {
 }
 
 export function renderLogs() {
+  window.dispatchEvent(new Event(LOG_EVENT));
   const el = document.getElementById('consoleLogs');
   const filter = document.getElementById('logFilterSelect')?.value || 'all';
   const badge = document.getElementById('logCountBadge');

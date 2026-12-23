@@ -1,3 +1,4 @@
+import { requestUploadConsent } from './uiEvents.js';
 import { hasValidHeroName, updateComicGate } from './gates.js';
 import { onHeroNameInput, sanitizeHeroName, showSafetyBanner } from './safety.js';
 import { state } from './state.js';
@@ -246,7 +247,7 @@ export function handleHeroDrop(ev) {
   ev.currentTarget.classList.remove('border-[#7C5CFC]');
   const file = ev.dataTransfer?.files?.[0];
   if (!file) return;
-  handleHeroUpload({ target: { files: [file] } });
+  requestUploadConsent(() => handleHeroUpload({ target: { files: [file] } }));
 }
 
 export const HAIR_STYLE_LABELS = {

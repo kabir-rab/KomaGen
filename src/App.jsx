@@ -1,3 +1,4 @@
+import UploadConsent from './components/modals/UploadConsent.jsx';
 import KeyGate from './components/layout/KeyGate.jsx';
 import { useEffect } from 'react';
 import { boot } from './features/boot.js';
@@ -22,6 +23,7 @@ export default function App() {
 
   return (
     <KeyGate>
+      <UploadConsent />
       <StorageBanner />
       <SafetyBanner />
       <RateLimitBanner />

@@ -135,6 +135,7 @@ export async function renderComicPages() {
     state.stories.unshift(newStory);
     await persistStories();
     state.activeStory = newStory;
+    state.readerSlide = 0;
     state.pageIndex = 0;
     state.zoom = 1;
     renderLibrary();

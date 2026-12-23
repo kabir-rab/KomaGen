@@ -1,3 +1,4 @@
+import { requestUploadConsent } from './uiEvents.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
 import { renderHero } from './avatar.js';
@@ -22,9 +23,11 @@ export function triggerHeroUpload() {
     addLog('error', 'Upload', 'File input element missing.');
     return;
   }
-  input.value = '';
-  addLog('info', 'Upload', 'Opening file picker for reference photo...');
-  input.click();
+  requestUploadConsent(() => {
+    input.value = '';
+    addLog('info', 'Upload', 'Opening file picker for reference photo...');
+    input.click();
+  });
 }
 
 export function clearOriginalRef() {

@@ -30,6 +30,7 @@ export function renderLibrary() {
 
 export function openStory(idx) {
   state.activeStory = state.stories[idx];
+  state.readerSlide = 0;
   state.pageIndex = 0;
   state.zoom = 1;
   renderReader();
@@ -46,6 +47,7 @@ export async function deleteStory(idx) {
   );
   if (!ok) return;
   state.stories.splice(idx, 1);
+  if (state.activeStory === story) state.activeStory = null;
   await persistStories();
   renderLibrary();
   addLog('info', 'Library', `Deleted story "${title}".`);

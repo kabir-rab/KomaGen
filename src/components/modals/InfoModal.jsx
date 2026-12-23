@@ -17,41 +17,15 @@ export default function InfoModal() {
             ✕
           </button>
         </div>
-        <div className="space-y-2.5 text-xs text-zinc-300 leading-relaxed">
-          <div className="p-3 rounded-xl bg-black/35 border border-white/5 flex gap-2.5">
-            <i data-lucide="user-round" className="w-4 h-4 text-[#c4b5fd] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-white">
-                1. Hero Studio:
-              </strong>
-              {" Name your character, pick text or photo upload, customize traits, and lock your hero."}
-            </div>
-          </div>
-          <div className="p-3 rounded-xl bg-black/35 border border-white/5 flex gap-2.5">
-            <i data-lucide="pen-line" className="w-4 h-4 text-[#c4b5fd] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-white">
-                2. Story Studio:
-              </strong>
-              {" Draft a plot, edit the storyline & dynamic panel layouts, then render manga pages."}
-            </div>
-          </div>
-          <div className="p-3 rounded-xl bg-black/35 border border-white/5 flex gap-2.5">
-            <i data-lucide="book-open" className="w-4 h-4 text-[#c4b5fd] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-white">
-                {"3. Reader & Download:"}
-              </strong>
-              {" Swipe or use arrow keys, pinch/double-tap to zoom, toggle fullscreen ("}
-              <kbd className="px-1 py-0.5 rounded bg-white/10 text-[10px]">
-                F
-              </kbd>
-              {"), and tap "}
-              <i data-lucide="download" className="w-3.5 h-3.5 inline-block align-text-bottom" />
-              {" to export PDF or PNGs."}
-            </div>
-          </div>
-        </div>
+        <ol className="list-decimal pl-5 space-y-2.5 text-xs text-zinc-300 leading-relaxed max-h-[55vh] overflow-y-auto">
+          <li><strong className="text-white">Add your API key.</strong> Paste a Gemini API key. The app checks it with Google before you can start.</li>
+          <li><strong className="text-white">Name your hero.</strong> Type a character name and tap Next.</li>
+          <li><strong className="text-white">Choose how to create.</strong> Describe your hero in words, or upload a picture you have permission to use.</li>
+          <li><strong className="text-white">Customise and lock.</strong> Adjust hair, colours and outfit, then finalise your hero.</li>
+          <li><strong className="text-white">Write the story.</strong> In Story Studio, enter a plot, then edit the storyline and panel layouts.</li>
+          <li><strong className="text-white">Render the pages.</strong> Generate the manga pages. This needs an internet connection.</li>
+          <li><strong className="text-white">Read and export.</strong> Open a story from your library, swipe or use the arrow keys, then export it as PDF or PNG.</li>
+        </ol>
         <div className="flex justify-end">
           <button type="button" onClick={(event) => { closeInfoModal(); }} className="px-4 py-2 rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] text-xs font-semibold text-white">
             Got it

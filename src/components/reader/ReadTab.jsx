@@ -1,3 +1,4 @@
+import { switchTab } from '../../features/ui.js';
 import { toggleRTL } from '../../features/settings.js';
 import { toggleReaderControls, toggleReaderFullscreen, readerPrev, readerNext, onScrubberInput, onScrubberCommit, resetZoom } from '../../features/reader.js';
 import { openExtractModal } from '../../features/exporter.js';
@@ -5,7 +6,13 @@ import { openExtractModal } from '../../features/exporter.js';
 export default function ReadTab() {
   return (
     <section id="tab-read" className="hidden w-full">
-      <div id="readerEmpty" className="hidden" />
+      <div id="readerEmpty" className="hidden text-center py-16 px-6 border border-dashed border-white/10 rounded-2xl">
+        <h2 className="text-lg font-semibold">No story selected</h2>
+        <p className="mt-2 text-sm text-zinc-400">Choose a story from your library to start reading.</p>
+        <button type="button" onClick={() => switchTab('library')} className="mt-5 h-11 px-5 rounded-xl bg-[#7C5CFC] hover:bg-[#6d4ee8] text-sm font-semibold">
+          Load from library
+        </button>
+      </div>
       <div id="readerViewport" className="reader-shell">
         <div id="readerProgressTrack" className="absolute top-0 inset-x-0 h-1 bg-white/10 z-30 transition-opacity duration-200">
           <div id="readerProgressFill" className="h-full bg-[#7C5CFC] transition-all duration-300" style={{ "width": "0%" }} />
