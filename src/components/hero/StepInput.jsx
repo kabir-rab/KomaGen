@@ -46,7 +46,7 @@ export default function StepInput() {
           <button type="button" id="removeOrigBtn" onClick={(event) => { clearOriginalRef(); }} title="Clear Photo" aria-label="Clear Photo" className="hidden pill-btn px-4 py-3 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 flex items-center justify-center">
             <i data-lucide="trash-2" className="w-4 h-4" />
           </button>
-          <button type="button" onClick={(event) => { runHeroGeneration('photo'); }} id="convertPhotoBtn" disabled className="pill-btn flex-1 py-3.5 bg-[#7C5CFC] hover:bg-[#6B48F5] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-lg shadow-[#7C5CFC]/25 flex items-center justify-center gap-2">
+          <button type="button" onClick={(event) => { runHeroGeneration('photo'); }} id="convertPhotoBtn" className="pill-btn flex-1 py-3.5 bg-[#7C5CFC] hover:bg-[#6B48F5] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-lg shadow-[#7C5CFC]/25 flex items-center justify-center gap-2">
             <i data-lucide="sparkles" className="w-4 h-4" />
             <span>
               Generate
