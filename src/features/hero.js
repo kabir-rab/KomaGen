@@ -1,0 +1,49 @@
+import { state } from './state.js';
+import { addLog } from './console.js';
+import { renderHero } from './avatar.js';
+
+export function setHeroCreationMode(mode) {
+  state.heroCreationMode = mode === 'text' ? 'text' : 'photo';
+  const isPhoto = state.heroCreationMode === 'photo';
+  document.getElementById('modeOptA').className = isPhoto
+    ? 'py-2 rounded-lg font-medium transition bg-[#7C5CFC] text-white'
+    : 'py-2 rounded-lg font-medium transition text-zinc-400 hover:text-white';
+  document.getElementById('modeOptB').className = !isPhoto
+    ? 'py-2 rounded-lg font-medium transition bg-[#7C5CFC] text-white'
+    : 'py-2 rounded-lg font-medium transition text-zinc-400 hover:text-white';
+  document.getElementById('heroOptionAPanel').classList.toggle('hidden', !isPhoto);
+  document.getElementById('heroOptionBPanel').classList.toggle('hidden', isPhoto);
+  addLog('info', 'HeroStudio', `Switched creation mode to ${isPhoto ? 'Option A (Photo Upload)' : 'Option B (From Text)'}.`);
+}
+
+export function triggerHeroUpload() {
+  const input = document.getElementById('heroUploadInput');
+  if (!input) {
+    addLog('error', 'Upload', 'File input element missing.');
+    return;
+  }
+  input.value = '';
+  addLog('info', 'Upload', 'Opening file picker for reference photo...');
+  input.click();
+}
+
+export function clearOriginalRef() {
+  if (!state.hero) return;
+  state.hero.originalImage = null;
+  localStorage.setItem('komagen_hero', JSON.stringify(state.hero));
+  renderHero();
+}
+
+export function undoHeroEdit() {
+  if (!state.heroHistory.length) return;
+  state.hero = state.heroHistory.pop();
+  localStorage.setItem('komagen_hero', JSON.stringify(state.hero));
+  renderHero();
+  addLog('info', 'Hero', 'Reverted to previous character version.');
+}
+
+export function parseDataUrl(dataUrl) {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/.exec(dataUrl);
+  if (match) return { mimeType: match[1], data: match[2] };
+  return { mimeType: 'image/png', data: dataUrl.replace(/^data:image\/[a-z]+;base64,/, '') };
+}

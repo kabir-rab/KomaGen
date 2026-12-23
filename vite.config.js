@@ -2,29 +2,54 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const icon = (n, purpose = 'any') => ({
+  src: `icons/${purpose === 'maskable' ? 'maskable' : 'icon'}-${n}x${n}.png`,
+  sizes: `${n}x${n}`,
+  type: 'image/png',
+  purpose,
+});
+
+// Build only: the dev server needs inline scripts and a websocket.
+const csp = {
+  name: 'csp',
+  apply: 'build',
+  transformIndexHtml: () => [{
+    tag: 'meta',
+    injectTo: 'head-prepend',
+    attrs: {
+      'http-equiv': 'Content-Security-Policy',
+      content: [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "connect-src 'self' https://generativelanguage.googleapis.com",
+        "object-src 'none'",
+        "base-uri 'self'",
+      ].join('; '),
+    },
+  }],
+};
+
 export default defineConfig({
-  base: './',
+  base: './', // relative paths work under https://<user>.github.io/KomaGen-/
   plugins: [
+    csp,
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon.svg'],
       manifest: {
         name: 'KomaGen — AI Manga Studio',
         short_name: 'KomaGen',
-        description: 'Ultra-modern client-side PWA for generating consistent 1-4 page anime & manga comics with Gemini.',
-        theme_color: '#0A0A0C',
-        background_color: '#0A0A0C',
+        start_url: './',
+        scope: './',
         display: 'standalone',
-        icons: [
-          {
-            src: './icons/icon.svg',
-            sizes: '192x192 512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }
-        ]
-      }
-    })
-  ]
+        background_color: '#0A0A0C',
+        theme_color: '#0A0A0C',
+        icons: [...[72, 96, 128, 144, 152, 192, 384, 512].map((n) => icon(n)), icon(512, 'maskable')],
+      },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
+    }),
+  ],
 });

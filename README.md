@@ -1,26 +1,20 @@
-# KomaGen — AI Manga & Comic Book PWA
+# KomaGen
 
-An ultra-modern, client-side Progressive Web App (PWA) for generating consistent **1 to 4 page anime & manga comics** with Google Gemini, ready to host on **GitHub Pages**.
+AI manga studio, built with React, Vite and Tailwind CSS as an installable PWA.
 
-## Features Included
-- **Desktop 3-Column Studio & Mobile Bottom-Tab App**
-- **Character Studio**: Create one main hero from a photo or prompt and refine it iteratively with edits.
-- **Anime/Manga Art Styles**: Modern Shonen, B&W Manga, 90s Retro Anime, Seinen/Dark, and Chibi/Cozy.
-- **Genre & Pacing Controls**: Action, Adventure, Dramatic, Sad/Melancholic, Comedy.
-- **Japanese Right-to-Left (RTL) Flip**: Both reader navigation flip and AI panel reading-order directive.
-- **Local Story Library**: Auto-saves stories and pages offline in `IndexedDB` (`Dexie.js`).
-- **Built-in Debug & Error Console**: Live collapsible terminal drawer with timestamps, status badges, and one-click copy.
-- **API Rate Limit Banner**: Detects HTTP `429` / quota limits and displays a live countdown timer showing when the API resets.
-- **Gmail Sign-In & BYOK Settings**: Includes Google Identity Services sign-in + direct Gemini API key setup (note: Google blocks third-party static sites from silently minting API keys on a user's account, so users copy their free key once from Google AI Studio and paste it locally).
+## Deploy
+1. Push these files to the `main` branch of `KomaGen-`.
+2. In the repository, open Settings → Pages and set Source to **GitHub Actions**.
+3. The site appears at `https://<your-username>.github.io/KomaGen-/`.
 
-## Deploy to GitHub Pages in 2 Minutes
-1. Extract this zip file and upload all contents to a new GitHub repository (`main` branch).
-2. In your repository on GitHub, go to **Settings → Pages**.
-3. Under **Build and deployment → Source**, choose **GitHub Actions**.
-4. Push or re-run the included workflow (`.github/workflows/deploy.yml`). Your PWA will automatically build and go live!
+## Develop
+`npm install`, then `npm run dev`.
 
-## Local Development
-```bash
-npm install
-npm run dev
-```
+## Layout
+- `src/components/` – UI, grouped by screen
+- `src/features/` – app logic, grouped by concern
+- `src/styles/` – Tailwind entry and custom CSS
+- `public/icons/` – PWA icons
+
+The logic in `src/features/` updates the DOM by element id, as the original did. Keep components free of
+React state unless you move that part of the logic into React too, or re-renders may overwrite it.
