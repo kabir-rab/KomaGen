@@ -49,7 +49,7 @@ export default defineConfig({
         theme_color: '#0A0A0C',
         icons: [...[72, 96, 128, 144, 152, 192, 384, 512].map((n) => icon(n)), icon(512, 'maskable')],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,jpg,svg,woff2}'] },
     }),
   ],
 });
