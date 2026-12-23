@@ -345,7 +345,9 @@ export function updateHeroTrait(key, val, btnEl) {
 export async function runHeroGeneration(mode) {
   // If user has an API key configured, use the real Gemini generation flow
   if (state.apiKey) {
-    await generateHero(mode);
+    if (mode === 'photo' && !state.hero?.originalImage) return;
+    // Stay on this step if generation failed.
+    if (!(await generateHero(mode))) return;
     state.heroHasGenerated = true;
     if (state.hero) state.hero.isSvgPreview = false;
     setHeroStep(4);

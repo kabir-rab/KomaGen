@@ -71,9 +71,11 @@ export async function generateHero(mode) {
     if (isEdit) document.getElementById('heroEditPrompt').value = '';
     renderHero();
     if (isPhoto || !isEdit) setHeroStep(2);
+    return true;
   } catch (e) {
     addLog('error', 'Hero', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');
+    return false;
   } finally {
     hideLoaderOverlay();
     btn.textContent = origText;
