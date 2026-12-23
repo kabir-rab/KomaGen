@@ -43,6 +43,7 @@ export function AboutInfo() {
         {IS_BETA && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">Beta</span>}
       </Section>
       <Section title="Release date">{RELEASE_DATE}</Section>
+      <Section title="Licence">Open source under the MIT Licence. No warranty. Not affiliated with Google.</Section>
     </>
   );
 }

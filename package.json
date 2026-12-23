@@ -1,6 +1,7 @@
 {
   "name": "komagen",
   "private": true,
+  "license": "MIT",
   "version": "1.0.0-beta.26",
   "type": "module",
   "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
