@@ -1,3 +1,4 @@
+import { realisticEditPrompt, realisticPhotoPrompt } from './likeness.js';
 import { hideLoaderOverlay, showLoaderOverlay } from './loader.js';
 import { IMAGE_SAFETY_GUARD, TEXT_SAFETY_GUARD, cleanPromptForSafety, sanitizeHeroName, showSafetyBanner } from './safety.js';
 import { buildPresetPromptSummary, renderHero, setHeroStep } from './avatar.js';
@@ -42,12 +43,15 @@ export async function generateHero(mode) {
     const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
     const parts = [];
     let promptText = '';
+    // The choice is made at photo conversion and stays with the hero for later edits and pages.
+    const realistic = isPhoto ? state.keepRealistic : Boolean(isEdit && state.hero?.keepRealistic);
     if (isPhoto && state.hero?.originalImage) {
       parts.push({ inlineData: parseDataUrl(state.hero.originalImage) });
-      promptText = `STRICT LIKENESS CONVERSION: Transform the EXACT person in the attached reference photo into an anime/manga character sheet (front-facing upper body, clean neutral light-gray background). Preserve exact facial structure, jawline, nose, lips, eyes, skin tone, hair silhouette/color, and distinctive traits. Art style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
+      promptText = realistic ? realisticPhotoPrompt(style.prompt, IMAGE_SAFETY_GUARD) : `STRICT LIKENESS CONVERSION: Transform the EXACT person in the attached reference photo into an anime/manga character sheet (front-facing upper body, clean neutral light-gray background). Preserve exact facial structure, jawline, nose, lips, eyes, skin tone, hair silhouette/color, and distinctive traits. Art style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
     } else if (isEdit && state.hero?.image) {
       parts.push({ inlineData: parseDataUrl(state.hero.image) });
-      promptText = `IDENTITY-LOCKED EDIT: Keep the exact same face, pose, framing, background, and art style (${style.prompt}). Apply ONLY: "${editText}". ${IMAGE_SAFETY_GUARD}`;
+      if (realistic && state.hero.originalImage) parts.push({ inlineData: parseDataUrl(state.hero.originalImage) });
+      promptText = realistic ? realisticEditPrompt(style.prompt, editText, IMAGE_SAFETY_GUARD) : `IDENTITY-LOCKED EDIT: Keep the exact same face, pose, framing, background, and art style (${style.prompt}). Apply ONLY: "${editText}". ${IMAGE_SAFETY_GUARD}`;
     } else {
       promptText = `Anime/manga character reference sheet (front view upper body, plain light gray background). Description: ${desc}. Style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
     }
@@ -64,6 +68,7 @@ export async function generateHero(mode) {
       description: isEdit ? `${desc}; edited: ${editText}` : desc,
       image: `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`,
       originalImage: state.hero?.originalImage || null,
+      keepRealistic: realistic,
       sourceLabel: isPhoto ? 'Photo Match' : isEdit ? 'Customized' : 'Generated'
     };
     state.hero.image = await compressDataUrl(state.hero.image, 1024, 0.8);
@@ -71,9 +76,11 @@ export async function generateHero(mode) {
     if (isEdit) document.getElementById('heroEditPrompt').value = '';
     renderHero();
     if (isPhoto || !isEdit) setHeroStep(2);
+    return true;
   } catch (e) {
     addLog('error', 'Hero', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');
+    return false;
   } finally {
     hideLoaderOverlay();
     btn.textContent = origText;

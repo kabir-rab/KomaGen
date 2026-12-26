@@ -1,3 +1,4 @@
+import { realisticPageRule } from './likeness.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
 import { ensureDraftPages, hasHeroBase, hasStoryDraft, updateComicGate } from './gates.js';
@@ -112,13 +113,16 @@ export async function renderComicPages() {
       pageLayouts.push(arch.label);
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
       const parts = [];
-      if (state.hero?.image) parts.push({ inlineData: parseDataUrl(state.hero.image) });
-      if (prevImg) parts.push({ inlineData: parseDataUrl(prevImg) });
+      const realistic = Boolean(state.hero?.keepRealistic);
+      const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
+      if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
+      if (realistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
+      if (prevImg) addRef('Previous page (story continuity only, not a likeness source):', prevImg);
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
       const imgRes = await callGemini(state.imageModel, {
         contents: [{ parts }],
         generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }

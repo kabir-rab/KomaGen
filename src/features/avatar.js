@@ -1,3 +1,4 @@
+import { watermark } from './watermark.js';
 import { requestUploadConsent } from './uiEvents.js';
 import { hasValidHeroName, updateComicGate } from './gates.js';
 import { onHeroNameInput, sanitizeHeroName, showSafetyBanner } from './safety.js';
@@ -118,7 +119,7 @@ export function handleHeroUpload(e) {
   if (statusEl) statusEl.textContent = `Loaded: ${file.name} — ready to generate!`;
   const reader = new FileReader();
   reader.onload = async () => {
-    const compressed = await compressDataUrl(reader.result, 1024, 0.8);
+    const compressed = await compressDataUrl(reader.result, 1024, 0.9);
     const name = (document.getElementById('heroName')?.value || state.hero?.name || 'Kira').trim();
     state.hero = {
       name,
@@ -345,7 +346,9 @@ export function updateHeroTrait(key, val, btnEl) {
 export async function runHeroGeneration(mode) {
   // If user has an API key configured, use the real Gemini generation flow
   if (state.apiKey) {
-    await generateHero(mode);
+    if (mode === 'photo' && !state.hero?.originalImage) return;
+    // Stay on this step if generation failed.
+    if (!(await generateHero(mode))) return;
     state.heroHasGenerated = true;
     if (state.hero) state.hero.isSvgPreview = false;
     setHeroStep(4);
