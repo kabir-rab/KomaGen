@@ -2,10 +2,11 @@
   "name": "komagen",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0-beta.26",
+  "version": "1.0.0-beta.27",
   "type": "module",
   "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
-  "dependencies": { "jspdf": "^2.5.2", "lucide": "^0.469.0", "react": "^18.3.1", "react-dom": "^18.3.1" },
+  "dependencies": { "jspdf": "^2.5.2", "lucide": "^0.469.0", "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1", "react-dom": "^18.3.1" },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
