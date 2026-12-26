@@ -1,3 +1,4 @@
+import { stampPage } from './watermark.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
 import { refreshIcons } from './gates.js';
@@ -124,6 +125,9 @@ export function buildReaderSlides() {
     </div>`;
 
   track.innerHTML = coverSlide + pageSlides + endSlide;
+  track.querySelectorAll('img').forEach((img) => {
+    stampPage(story, img.getAttribute('src')).then((url) => { img.src = url; }).catch(() => {});
+  });
 }
 
 export function goToReaderSlide(idx, animate = true) {

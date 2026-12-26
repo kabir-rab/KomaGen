@@ -1,3 +1,4 @@
+import { stampPage } from './watermark.js';
 import { jspdf } from '../lib/pdf.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
@@ -9,26 +10,34 @@ export function openExtractModal() {
 
 export function closeExtractModal() { document.getElementById('extractModal').classList.add('hidden'); }
 
-export function downloadCurrentPage() {
-  if (!state.activeStory) return;
-  const a = document.createElement('a');
-  a.href = state.activeStory.pages[state.pageIndex];
-  a.download = `${(state.activeStory.title || 'komagen').replace(/\s+/g, '_')}_page_${state.pageIndex + 1}.png`;
-  a.click();
-  closeExtractModal();
+const slug = (story) => (story.title || 'komagen').replace(/\s+/g, '_');
+
+async function savePage(story, index) {
+  try {
+    const url = await stampPage(story, story.pages[index], 'image/png');
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${slug(story)}_page_${index + 1}.${url.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`;
+    link.click();
+  } catch (e) {
+    addLog('error', 'Export', e.message);
+  }
 }
 
-export function downloadAllPagesPNG() {
+export async function downloadCurrentPage() {
   if (!state.activeStory) return;
-  state.activeStory.pages.forEach((src, i) => {
-    setTimeout(() => {
-      const a = document.createElement('a');
-      a.href = src;
-      a.download = `${(state.activeStory.title || 'komagen').replace(/\s+/g, '_')}_page_${i + 1}.png`;
-      a.click();
-    }, i * 350);
-  });
   closeExtractModal();
+  await savePage(state.activeStory, state.pageIndex);
+}
+
+export async function downloadAllPagesPNG() {
+  const story = state.activeStory;
+  if (!story) return;
+  closeExtractModal();
+  for (let i = 0; i < story.pages.length; i++) {
+    await savePage(story, i);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+  }
 }
 
 export async function exportStoryPDF(story) {
@@ -40,7 +49,7 @@ export async function exportStoryPDF(story) {
     const ph = pdf.internal.pageSize.getHeight();
     for (let i = 0; i < story.pages.length; i++) {
       if (i > 0) pdf.addPage();
-      const dataUrl = story.pages[i];
+      const dataUrl = await stampPage(story, story.pages[i]);
       const fmt = dataUrl.startsWith('data:image/webp') ? 'WEBP' : dataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
       const props = pdf.getImageProperties(dataUrl);
       const ratio = Math.min(pw / props.width, ph / props.height);
@@ -50,6 +59,8 @@ export async function exportStoryPDF(story) {
       const y = (ph - h) / 2;
       pdf.addImage(dataUrl, fmt, x, y, w, h);
     }
+    // Lets an importing copy of KomaGen keep the title and reading direction.
+    pdf.setProperties({ title: story.title || 'KomaGen comic', keywords: story.isRTL ? 'komagen:wm komagen:rtl' : 'komagen:wm' });
     pdf.save(`${(story.title || 'komagen').replace(/\s+/g, '_')}.pdf`);
     addLog('info', 'Export', `Exported ${story.pages.length}-page PDF for "${story.title}".`);
   } catch (e) {

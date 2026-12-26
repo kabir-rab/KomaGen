@@ -388,12 +388,12 @@ export async function runHeroGeneration(mode) {
   addLog('info', 'HeroStudio', `Generated prototype preview (${mode}).`);
 }
 
-export function downloadHeroCard() {
+export async function downloadHeroCard() {
   const name = (state.hero?.name || 'hero').replace(/\s+/g, '_').toLowerCase();
   const src = state.hero?.image;
   if (!src) return;
   const a = document.createElement('a');
-  a.href = src;
-  a.download = `${name}_komagen_character.${src.startsWith('data:image/svg') ? 'svg' : 'png'}`;
+  a.href = await watermark(src, 'image/png');
+  a.download = `${name}_komagen_character.png`;
   a.click();
 }
