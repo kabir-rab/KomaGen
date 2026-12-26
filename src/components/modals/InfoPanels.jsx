@@ -22,7 +22,7 @@ export function SafetyInfo() {
 export function DataInfo() {
   return (
     <>
-      <Section title="How your picture is processed">It is resized in your browser. When you generate, it is sent over a secure connection to Google’s Gemini service with your instructions, and the results come back to your device. Story pages may reuse your hero image in the same way.</Section>
+      <Section title="How your picture is processed">It is resized in your browser. When you generate, it is sent over a secure connection to Google’s Gemini service with your instructions, and the results come back to your device. Story pages reuse your hero image in the same way, and your original picture too if “Keep realistic features” was on.</Section>
       <Section title="Stored on your device, encrypted">Your API key.</Section>
       <Section title="Stored on your device, not encrypted">Your hero (including any uploaded picture), your stories and pages, and your model and reader preferences.</Section>
       <Section title="What KomaGen collects">Nothing. The app has no server of its own.</Section>
