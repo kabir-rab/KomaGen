@@ -2,7 +2,7 @@
   "name": "komagen",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0-beta.32",
+  "version": "1.0.0-beta.33",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,16 @@
     "screenshots": "vite build && node scripts/screenshots.mjs"
   },
   "dependencies": {
+    "@fontsource/anton": "^6.0.3",
+    "@fontsource/baloo-2": "^6.0.3",
+    "@fontsource/bangers": "^6.0.2",
+    "@fontsource/bebas-neue": "^6.0.2",
+    "@fontsource/fredoka": "^6.0.1",
+    "@fontsource/oswald": "^6.0.2",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@fontsource/righteous": "^6.0.0",
+    "@fontsource/rubik-mono-one": "^6.0.1",
+    "@fontsource/russo-one": "^6.0.0",
     "jspdf": "^2.5.2",
     "lucide": "^0.469.0",
     "pdfjs-dist": "^4.10.38",

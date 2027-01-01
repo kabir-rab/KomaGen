@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.32.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.33.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -92,6 +92,17 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 
 Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78, or 2528 px at 0.9 with **Print quality** (off by default; the previous-page reference stays at 1280 px).
 
+## 5a. Title pages
+
+Every new comic has a title page before page 1.
+
+- **Art:** after all story pages succeed, one extra image request makes cover art in the chosen art style and genre mood, with the hero references, a random composition and **no lettering**. If it fails, page 1 is used as the art; the comic is still saved.
+- **Saved with the comic:** `cover: { art, seed, styleId, hero }`. Pages stay untouched.
+- **Lettering** is drawn by the app (`titleArt.js`) from the seed, so it never changes and is always spelt correctly. It adds "Starring <hero>". Font, colours, top or bottom placement, alignment, tilt, size and effects are random within each style: Shonen bold and bright; B&W Manga black, white and grey only; 90s Retro warm and faded with offset shadows; Seinen tall, off-white and deep red; Chibi rounded pastels. The bottom-right corner stays free for the logo. Ten open-licence fonts are bundled; other scripts use system fonts.
+- **One composer** (`compose.js`) draws the picture used by the reader, PNG and PDF, so they match.
+- **Older comics** without a `cover` get a stable title page over page 1, style Shonen, no hero tag. **Imported PDFs** get none, unless they carry `komagen:cover`, in which case page 1 becomes `cover: { finished }` and is shown unchanged.
+- The reader shows it whole, with **Start Reading** below it.
+
 ## 6. Safety
 
 - Scan names, prompts, titles and scripts for bad language, sexual content and gore in several languages (English, Spanish, French, German, Japanese, Korean, Italian, Portuguese, Arabic transliteration). Normalise look-alike characters (`@`→a, `3`→e, `1`→i, `0`→o, `$`→s) and punctuation, and match whole words, or longer words with separators removed. The word lists are in `src/features/safety.js`; a rebuild needs its own equivalent.
@@ -103,7 +114,7 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 ## 7. Watermark, export and import
 
 - **Watermark:** "KomaGen" at the bottom centre; font size 2.2% of the shorter side (at least 10 px), white at 55% with a black edge at 30%. Added to reader pages, PNG and PDF exports and the hero download. Saved originals are not changed.
-- **PDF export:** a 6 × 9 in portrait book page (432 × 648 pt) per image, fitted and centred in a 5.5 × 8.25 in art box. Properties: the title, and keywords `komagen:wm komagen:book`, plus `komagen:rtl` for right-to-left.
+- **PDF export:** a 6 × 9 in portrait book page (432 × 648 pt) per image, fitted and centred in a 5.5 × 8.25 in art box. Properties: the title, and keywords `komagen:wm komagen:book`, plus `komagen:rtl` for right-to-left. A title page is page 1, adding `komagen:cover`.
 - **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. With `komagen:book`, render only the art box, so no second margin appears; its longer side is 1280 px, or 2528 px with Print quality, never above what the PDF holds. Do not evaluate code from the file.
 
 ## 8. Saved data
@@ -111,7 +122,7 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 | Where | Key | Holds |
 |---|---|---|
 | IndexedDB `komagen_db_v6` / `store` | `hero` | `{name, description, image, originalImage, sourceLabel, keepRealistic}`; `null` means cleared |
-| same | `stories` | `[{title, isRTL, pages[], pageLayouts[], imported?, watermarked?}]` |
+| same | `stories` | `[{title, isRTL, pages[], pageLayouts[], cover?, imported?, watermarked?}]` |
 | IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
 | `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
@@ -129,7 +140,7 @@ Older versions kept `komagen_api_key` and `komagen_hero` in `localStorage`: move
 
 ## 10. Security
 
-Build-time Content Security Policy: `default-src 'self'`; scripts `'self' 'unsafe-inline'`; styles `'self' 'unsafe-inline'` and Google Fonts; images `'self' data: blob:`; connections only to itself and `generativelanguage.googleapis.com`; no objects; `base-uri 'self'`. No analytics. Only the key is encrypted, and the app says so.
+Build-time Content Security Policy: `default-src 'self'`; scripts `'self' 'unsafe-inline'`; fonts `'self'` and Google Fonts; styles `'self' 'unsafe-inline'` and Google Fonts; images `'self' data: blob:`; connections only to itself and `generativelanguage.googleapis.com`; no objects; `base-uri 'self'`. No analytics. Only the key is encrypted, and the app says so.
 
 ## 11. Acceptance checks
 
@@ -384,7 +395,7 @@ From `src/features/comic.js`.
 
 ```js
 // The shapes of request to try, best first. The last one is the plain request, with no page settings.
-function pageConfigs(print) {
+export function pageConfigs(print) {
   const plain = { responseModalities: ['TEXT', 'IMAGE'] };
   const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
   return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
@@ -392,7 +403,7 @@ function pageConfigs(print) {
 
 // Steps down to a simpler request when Google calls this one invalid (HTTP 400), and drops
 // the refused ones from `configs` so later pages start with what worked.
-async function requestPage(parts, configs, label) {
+export async function requestPage(parts, configs, label) {
   for (let i = 0; ; i++) {
     let badKey = false;
     const onKey = () => { badKey = true; };
@@ -409,6 +420,15 @@ async function requestPage(parts, configs, label) {
       window.removeEventListener(KEY_EVENT, onKey);
     }
   }
+}
+
+// The pictures of the hero that every drawing of them is sent with.
+export function heroReferences() {
+  const parts = [];
+  const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
+  if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
+  if (state.hero?.keepRealistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
+  return parts;
 }
 
 export async function renderComicPages() {
@@ -439,12 +459,9 @@ export async function renderComicPages() {
       usedLayouts.add(arch.id);
       pageLayouts.push(arch.label);
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
-      const parts = [];
+      const parts = heroReferences();
       const realistic = Boolean(state.hero?.keepRealistic);
-      const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
-      if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
-      if (realistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
-      if (prevImg) addRef('Previous page (story continuity only, not a likeness source):', prevImg);
+      if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
@@ -459,6 +476,59 @@ export async function renderComicPages() {
       prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
     }
+```
+
+### Cover art request
+From `src/features/coverArt.js`.
+
+```js
+// Not the genre directives: those describe panels and dialogue.
+const MOODS = {
+  action: 'explosive energy, motion and high-contrast rim lighting',
+  adventure: 'wonder and momentum, with a wide atmospheric horizon',
+  dramatic: 'high emotional tension and deep chiaroscuro shadows',
+  sad: 'quiet melancholy, muted tones, rain and empty space',
+  comedy: 'playful comic energy, an expressive face and bright flat lighting',
+};
+
+// One is picked at random, so that title pages do not all look alike.
+export const COVER_DIRECTIONS = [
+  'Low-angle heroic shot, the hero towering against the sky.',
+  'Close portrait of the hero, looking straight at the viewer.',
+  'The hero seen from behind, looking back over one shoulder at the world of the story.',
+  'Small full-body hero inside a vast, detailed setting.',
+  'Dynamic diagonal composition with the hero in mid-movement.',
+  'Bird\'s-eye view looking down on the hero and the surroundings.',
+  'Side profile of the hero against a large, simple symbol of the story, such as the moon or a doorway.',
+];
+
+/**
+ * Asks Gemini for cover art with no lettering, in the chosen art style.
+ * Resolves to a 2:3 image data URL, or null if it could not be made. Never throws.
+ */
+export async function createCoverArt({ title, synopsis, styleId, genreId, print }) {
+  try {
+    const style = ART_STYLES.find(s => s.id === styleId) || ART_STYLES[0];
+    const genre = GENRES.find(g => g.id === genreId) || GENRES[0];
+    const safeTitle = cleanPromptForSafety(title || 'Untitled Manga', 'Comic title').cleaned;
+    const safeSyn = cleanPromptForSafety(synopsis || '', 'Storyline').cleaned;
+    const direction = COVER_DIRECTIONS[Math.floor(Math.random() * COVER_DIRECTIONS.length)];
+    const parts = heroReferences();
+    const likeness = parts.length ? 'CRITICAL: The picture features the hero. Keep their exact face, hair, and outfit identical to the attached reference sheet.' : 'The picture features the hero of the story.';
+    parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Mood (${genre.label}): ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep the hero's face clear of both. ${IMAGE_SAFETY_GUARD}` });
+    const res = await requestPage(parts, pageConfigs(print), 'Title page');
+    const image = (res?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
+    if (!image) throw new Error('No image returned');
+    const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
+    const art = await fitToPage(raw, print ? { longSide: PRINT_SIDE, quality: 0.9 } : { longSide: STANDARD_SIDE, quality: 0.78 });
+    // fitToPage hands back its input when the picture cannot be read.
+    if (art === raw) throw new Error('The picture could not be read');
+    return art;
+  } catch (e) {
+    addLog('warn', 'Comic', `The title page art could not be made (${e.message}). The first page is used instead.`);
+    return null;
+  }
+}
 ```
 
 ### Page shape and print quality

@@ -1,6 +1,6 @@
 # KomaGen: developer guide
 
-**Version 1.0.0-beta.32.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
+**Version 1.0.0-beta.33.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
 
 ## Stack
 
@@ -12,6 +12,7 @@
 | Tailwind CSS 3 | Styling |
 | `jspdf`, `pdfjs-dist` | PDF export and import |
 | `lucide` | Icons |
+| `@fontsource/*` | Title page fonts (SIL Open Font Licence) |
 | Google Gemini API | Story text and images, called from the browser |
 | Playwright and `node --test` | Tests |
 

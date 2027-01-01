@@ -1,8 +1,10 @@
 import { syncRtlUI } from './settings.js';
 import { stampPage } from './watermark.js';
+import { coverFor, renderCover } from './compose.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
 import { refreshIcons } from './gates.js';
+import { addLog } from './console.js';
 
 export function getTotalSlides() {
   const n = state.activeStory?.pages?.length || 0;
@@ -73,34 +75,77 @@ export function adjustZoom(delta) {
   applyActiveSlideZoom(true);
 }
 
+// The cover slide for stories without a title page, and for one that could not be drawn.
+function plainCover(story) {
+  const pages = story.pages || [];
+  return `
+      <div class="reader-slide-inner p-6">
+        <div class="cover-enter relative w-full max-w-sm h-[74%] overflow-hidden border border-white/15 shadow-2xl bg-[#141418]">
+          <img data-stamp src="${escapeHtml(pages[0] || '')}" alt="Cover" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-6 gap-3">
+            <span class="self-start text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#7C5CFC]/30 border border-[#7C5CFC]/50 text-[#e9d5ff]">Cover · ${pages.length} Pages</span>
+            <h3 class="text-2xl font-bold text-white tracking-tight">${escapeHtml(story.title || 'Untitled Manga')}</h3>
+            ${startButton('mt-1 self-start')}
+          </div>
+        </div>
+      </div>`;
+}
+
+const startButton = (place) => `
+  <button type="button" onclick="goToReaderSlide(1)" class="pill-btn ${place} px-5 py-2.5 bg-[#7C5CFC] hover:bg-[#6B48F5] text-white text-xs font-semibold flex items-center gap-2 shadow-lg">
+    <span>Start Reading</span>
+    <span class="swipe-pulse">→</span>
+  </button>`;
+
+// The finished title page, whole. The padding keeps it clear of the reader's own bars and arrows.
+const titlePage = () => `
+      <div class="reader-slide-inner flex-col gap-3 px-3 sm:px-16 pt-14 pb-28">
+        <div class="cover-enter relative flex-1 min-h-0 w-full">
+          <p data-cover-wait class="absolute inset-0 flex items-center justify-center text-xs text-zinc-400 animate-pulse">Drawing the title page...</p>
+          <img data-cover alt="Title page" class="hidden absolute inset-0 m-auto max-w-full max-h-full object-contain shadow-2xl" />
+        </div>
+        ${startButton('shrink-0')}
+      </div>`;
+
+function stampImages(story, root) {
+  root.querySelectorAll('img[data-stamp]').forEach((img) => {
+    stampPage(story, img.getAttribute('src')).then((url) => { img.src = url; }).catch(() => {});
+  });
+}
+
+// Drawing takes a moment. If the reader was rebuilt meanwhile, `slide` is no longer on the page.
+async function showTitlePage(story, slide) {
+  try {
+    const url = await renderCover(story);
+    if (!slide.isConnected) return;
+    const img = slide.querySelector('img[data-cover]');
+    img.src = url;
+    await img.decode();
+    img.classList.remove('hidden');
+    slide.querySelector('[data-cover-wait]').remove();
+  } catch (e) {
+    if (!slide.isConnected) return;
+    addLog('warn', 'Reader', e.message);
+    slide.innerHTML = plainCover(story);
+    stampImages(story, slide);
+  }
+}
+
 export function buildReaderSlides() {
   const track = document.getElementById('readerTrack');
   if (!track) return;
   const story = state.activeStory;
   const pages = story.pages || [];
-  const coverSrc = pages[0] || '';
+  const hasTitlePage = Boolean(coverFor(story));
 
   const coverSlide = `
-    <div class="reader-slide" data-slide="0">
-      <div class="reader-slide-inner p-6">
-        <div class="cover-enter relative w-full max-w-sm h-[74%] rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#141418]">
-          <img src="${escapeHtml(coverSrc)}" alt="Cover" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-6 gap-3">
-            <span class="self-start text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#7C5CFC]/30 border border-[#7C5CFC]/50 text-[#e9d5ff]">Cover · ${pages.length} Pages</span>
-            <h3 class="text-2xl font-bold text-white tracking-tight">${escapeHtml(story.title || 'Untitled Manga')}</h3>
-            <button type="button" onclick="goToReaderSlide(1)" class="pill-btn mt-1 self-start px-5 py-2.5 bg-[#7C5CFC] hover:bg-[#6B48F5] text-white text-xs font-semibold flex items-center gap-2 shadow-lg">
-              <span>Start Reading</span>
-              <span class="swipe-pulse">→</span>
-            </button>
-          </div>
-        </div>
-      </div>
+    <div class="reader-slide" data-slide="0">${hasTitlePage ? titlePage() : plainCover(story)}
     </div>`;
 
   const pageSlides = pages.map((srcImg, idx) => `
     <div class="reader-slide" data-slide="${idx + 1}">
       <div class="reader-slide-inner p-3 sm:p-5">
-        <img src="${escapeHtml(srcImg)}" alt="Page ${idx + 1}" class="max-w-full max-h-full object-contain rounded-2xl shadow-2xl" />
+        <img data-stamp src="${escapeHtml(srcImg)}" alt="Page ${idx + 1}" class="max-w-full max-h-full object-contain shadow-2xl" />
       </div>
     </div>`).join('');
 
@@ -126,9 +171,8 @@ export function buildReaderSlides() {
     </div>`;
 
   track.innerHTML = coverSlide + pageSlides + endSlide;
-  track.querySelectorAll('img').forEach((img) => {
-    stampPage(story, img.getAttribute('src')).then((url) => { img.src = url; }).catch(() => {});
-  });
+  stampImages(story, track);
+  if (hasTitlePage) showTitlePage(story, track.querySelector('.reader-slide[data-slide="0"]'));
 }
 
 export function goToReaderSlide(idx, animate = true) {

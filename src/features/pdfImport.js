@@ -76,11 +76,12 @@ async function readPdf(file, onProgress) {
     const doc = await task.promise.catch((e) => {
       throw new Error(e?.name === 'PasswordException' ? 'Password-protected PDFs aren’t supported.' : 'That PDF couldn’t be opened.');
     });
-    if (doc.numPages > MAX_PAGES) throw new Error(`The PDF has more than ${MAX_PAGES} pages.`);
-
     const info = (await doc.getMetadata().catch(() => null))?.info || {};
     const keywords = String(info.Keywords || '');
     const isBook = keywords.includes(BOOK_KEYWORD);
+    // A KomaGen title page is page 1. It does not count towards the limit.
+    const hasCover = isBook && keywords.includes('komagen:cover') && doc.numPages > 1;
+    if (doc.numPages - (hasCover ? 1 : 0) > MAX_PAGES) throw new Error(`The PDF has more than ${MAX_PAGES} pages.`);
 
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -95,9 +96,10 @@ async function readPdf(file, onProgress) {
       pages.push(canvas.toDataURL('image/jpeg', 0.85));
     }
 
+    const cover = hasCover ? { finished: pages.shift() } : null;
     const title = cleanTitle(info.Title) || cleanTitle(file.name.replace(/\.pdf$/i, '')) || 'Imported comic';
     const isRTL = keywords.includes('komagen:rtl');
-    state.stories.unshift({ title, isRTL, pages, pageLayouts: [], imported: true, watermarked: keywords.includes('komagen:wm') });
+    state.stories.unshift({ title, isRTL, pages, pageLayouts: [], imported: true, watermarked: keywords.includes('komagen:wm'), ...(cover && { cover }) });
     await persistStories();
     renderLibrary();
     addLog('info', 'Library', `Imported "${title}" (${pages.length} pages).`);

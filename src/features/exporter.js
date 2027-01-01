@@ -1,5 +1,6 @@
 import { activity } from './uiEvents.js';
 import { stampPage } from './watermark.js';
+import { renderCover } from './compose.js';
 import { jspdf } from '../lib/pdf.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
@@ -24,13 +25,32 @@ async function whileExporting(task) {
 
 const slug = (story) => (story.title || 'komagen').replace(/\s+/g, '_');
 
+function download(url, name) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name}.${url.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`;
+  link.click();
+}
+
+// The title page as the reader shows it, or null. A story is still exportable if it can't be drawn.
+async function titlePage(story, type) {
+  try {
+    return await renderCover(story, type);
+  } catch (e) {
+    addLog('warn', 'Export', e.message);
+    return null;
+  }
+}
+
+async function saveCover(story) {
+  const url = await titlePage(story, 'image/png');
+  if (url) download(url, `${slug(story)}_cover`);
+  return Boolean(url);
+}
+
 async function savePage(story, index) {
   try {
-    const url = await stampPage(story, story.pages[index], 'image/png');
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${slug(story)}_page_${index + 1}.${url.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`;
-    link.click();
+    download(await stampPage(story, story.pages[index], 'image/png'), `${slug(story)}_page_${index + 1}`);
   } catch (e) {
     addLog('error', 'Export', e.message);
   }
@@ -39,7 +59,9 @@ async function savePage(story, index) {
 export async function downloadCurrentPage() {
   if (!state.activeStory) return;
   closeExtractModal();
-  await savePage(state.activeStory, state.pageIndex);
+  const story = state.activeStory;
+  if (state.readerSlide === 0 && await saveCover(story)) return;
+  await savePage(story, state.pageIndex);
 }
 
 export function downloadAllPagesPNG() {
@@ -50,6 +72,7 @@ async function downloadAll() {
   const story = state.activeStory;
   if (!story) return;
   closeExtractModal();
+  if (await saveCover(story)) await new Promise((resolve) => setTimeout(resolve, 350));
   for (let i = 0; i < story.pages.length; i++) {
     await savePage(story, i);
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -66,9 +89,7 @@ async function buildPDF(story) {
     const { jsPDF } = jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: [BOOK.width, BOOK.height] });
     const { art } = BOOK;
-    for (let i = 0; i < story.pages.length; i++) {
-      if (i > 0) pdf.addPage();
-      const dataUrl = await stampPage(story, story.pages[i]);
+    const addPicture = (dataUrl) => {
       const fmt = dataUrl.startsWith('data:image/webp') ? 'WEBP' : dataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
       const props = pdf.getImageProperties(dataUrl);
       // The whole picture, centred inside the margin, whatever its shape.
@@ -78,12 +99,19 @@ async function buildPDF(story) {
       const x = art.x + (art.width - w) / 2;
       const y = art.y + (art.height - h) / 2;
       pdf.addImage(dataUrl, fmt, x, y, w, h);
+    };
+    // Already lettered and marked, so it is not stamped again.
+    const cover = await titlePage(story);
+    if (cover) addPicture(cover);
+    for (let i = 0; i < story.pages.length; i++) {
+      if (i > 0 || cover) pdf.addPage();
+      addPicture(await stampPage(story, story.pages[i]));
     }
     // Lets an importing copy of KomaGen keep the title and reading direction, and remove the margin.
-    const keywords = ['komagen:wm', BOOK_KEYWORD, ...(story.isRTL ? ['komagen:rtl'] : [])].join(' ');
+    const keywords = ['komagen:wm', BOOK_KEYWORD, ...(cover ? ['komagen:cover'] : []), ...(story.isRTL ? ['komagen:rtl'] : [])].join(' ');
     pdf.setProperties({ title: story.title || 'KomaGen comic', keywords });
     pdf.save(`${(story.title || 'komagen').replace(/\s+/g, '_')}.pdf`);
-    addLog('info', 'Export', `Exported ${story.pages.length}-page PDF for "${story.title}".`);
+    addLog('info', 'Export', `Exported ${pdf.getNumberOfPages()}-page PDF for "${story.title}".`);
   } catch (e) {
     addLog('error', 'Export', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');

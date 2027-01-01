@@ -34,6 +34,9 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `pageShape.test.mjs` | 2:3 pages, print quality, retry when a setting is refused |
 | `bookPdf.test.mjs` | 6 × 9 PDF and import without a second margin |
 | `realistic.test.mjs` | Keep realistic features is on by default |
+| `coverArt.test.mjs` | Cover request, saved cover, a failed cover |
+| `titleArt.test.mjs` | Lettering is repeatable, varies by seed, suits each style |
+| `titlePage.test.mjs` | Title page in the reader, PNG, PDF and import |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

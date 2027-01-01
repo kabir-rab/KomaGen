@@ -21,6 +21,7 @@ const appendix = [
   block('Likeness prompts', 'src/features/likeness.js', whole('src/features/likeness.js')),
   block('Hero, edit and storyline requests', 'src/features/generate.js', whole('src/features/generate.js')),
   block('Page rendering request', 'src/features/comic.js', between('src/features/comic.js', '// The shapes of request', '\n    const newStory')),
+  block('Cover art request', 'src/features/coverArt.js', whole('src/features/coverArt.js')),
   block('Page shape and print quality', 'src/features/pageFormat.js', whole('src/features/pageFormat.js')),
 ].join('\n');
 
