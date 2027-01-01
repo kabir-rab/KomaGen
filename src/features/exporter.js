@@ -50,7 +50,7 @@ async function saveCover(story) {
 
 async function savePage(story, index) {
   try {
-    download(await stampPage(story, story.pages[index], 'image/png'), `${slug(story)}_page_${index + 1}`);
+    download(await stampPage(story, story.pages[index], 'image/png', index + 1), `${slug(story)}_page_${index + 1}`);
   } catch (e) {
     addLog('error', 'Export', e.message);
   }
@@ -105,7 +105,7 @@ async function buildPDF(story) {
     if (cover) addPicture(cover);
     for (let i = 0; i < story.pages.length; i++) {
       if (i > 0 || cover) pdf.addPage();
-      addPicture(await stampPage(story, story.pages[i]));
+      addPicture(await stampPage(story, story.pages[i], undefined, i + 1));
     }
     // Lets an importing copy of KomaGen keep the title and reading direction, and remove the margin.
     const keywords = ['komagen:wm', BOOK_KEYWORD, ...(cover ? ['komagen:cover'] : []), ...(story.isRTL ? ['komagen:rtl'] : [])].join(' ');

@@ -19,5 +19,6 @@ export const realisticPhotoPrompt = (style, guard) =>
 export const realisticEditPrompt = (style, edit, guard) =>
   `Edit the first image (the character). The second image, if present, is the real photo and is the authority on likeness. Change ONLY this: "${edit}". Everything not named in that change stays identical, including pose, framing and background. ${LOCK} ${renderStyle(style)} ${guard}`;
 
-export const realisticPageRule = (style) =>
+// `changes` lists attributes the user changed after the photo; see heroChanges in the edit block.
+export const realisticPageRule = (style, changes) =>
   `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build. Keep them identical in every panel, angle and expression. ${LOCK} ${renderStyle(style)}`;

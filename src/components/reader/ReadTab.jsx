@@ -17,12 +17,11 @@ export default function ReadTab() {
         <div id="readerProgressTrack" className="absolute top-0 inset-x-0 h-1 bg-white/10 z-30 transition-opacity duration-200">
           <div id="readerProgressFill" className="h-full bg-[#7C5CFC] transition-all duration-300" style={{ "width": "0%" }} />
         </div>
-        <div id="readerTopBar" className="absolute top-3 inset-x-3 z-30 flex items-center justify-between gap-2 transition-all duration-250">
-          <div className="reader-glass rounded-full px-3.5 py-1.5 flex items-center gap-2 min-w-0">
-            <span id="readerTitleBadge" className="text-xs font-semibold text-white truncate max-w-[140px] sm:max-w-[220px]">
-              Neon Seed
-            </span>
-            <span id="readerPageLabel" className="text-[11px] font-mono text-[#c4b5fd] shrink-0">
+        <div id="readerTopBar" className="absolute top-3 inset-x-3 z-30 flex items-center justify-end gap-2 transition-all duration-250">
+          {/* Not shown: the reader keeps them up to date for screen readers. */}
+          <div className="sr-only">
+            <span id="readerTitleBadge" />
+            <span id="readerPageLabel">
               Cover
             </span>
           </div>
@@ -54,11 +53,11 @@ export default function ReadTab() {
           <i data-lucide="chevron-right" className="w-5 h-5" />
         </button>
         <div id="readerBottomBar" className="absolute bottom-3 inset-x-3 z-30 flex flex-col gap-2 transition-all duration-250">
-          <div className="reader-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 relative">
+          <div className="reader-bar-panel reader-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 relative">
             <div id="scrubberBubble" className="hidden absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#7C5CFC] text-white text-[11px] font-mono font-semibold shadow-lg">
               Page 1
             </div>
-            <div className="flex items-center gap-3">
+            <div className="reader-scrub-row flex items-center gap-3">
               <button type="button" id="mobilePrevBtn" onClick={(event) => { readerPrev(); }} className="reader-nav-pill sm:hidden w-8 h-8 rounded-full bg-white/10 text-white text-base flex items-center justify-center disabled:opacity-25">
                 ‹
               </button>

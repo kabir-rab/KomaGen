@@ -79,10 +79,10 @@ export function adjustZoom(delta) {
 function plainCover(story) {
   const pages = story.pages || [];
   return `
-      <div class="reader-slide-inner p-6">
-        <div class="cover-enter relative w-full max-w-sm h-[74%] overflow-hidden border border-white/15 shadow-2xl bg-[#141418]">
+      <div class="reader-slide-inner reader-cover px-6 pt-14 pb-24">
+        <div class="cover-enter relative w-full max-w-sm h-full overflow-hidden border border-white/15 shadow-2xl bg-[#141418]">
           <img data-stamp src="${escapeHtml(pages[0] || '')}" alt="Cover" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-6 gap-3">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-6 gap-3 reader-cover-text">
             <span class="self-start text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#7C5CFC]/30 border border-[#7C5CFC]/50 text-[#e9d5ff]">Cover · ${pages.length} Pages</span>
             <h3 class="text-2xl font-bold text-white tracking-tight">${escapeHtml(story.title || 'Untitled Manga')}</h3>
             ${startButton('mt-1 self-start')}
@@ -99,7 +99,7 @@ const startButton = (place) => `
 
 // The finished title page, whole. The padding keeps it clear of the reader's own bars and arrows.
 const titlePage = () => `
-      <div class="reader-slide-inner flex-col gap-3 px-3 sm:px-16 pt-14 pb-28">
+      <div class="reader-slide-inner reader-title flex-col gap-3 px-3 sm:px-16 pt-14 pb-28">
         <div class="cover-enter relative flex-1 min-h-0 w-full">
           <p data-cover-wait class="absolute inset-0 flex items-center justify-center text-xs text-zinc-400 animate-pulse">Drawing the title page...</p>
           <img data-cover alt="Title page" class="hidden absolute inset-0 m-auto max-w-full max-h-full object-contain shadow-2xl" />
@@ -109,7 +109,7 @@ const titlePage = () => `
 
 function stampImages(story, root) {
   root.querySelectorAll('img[data-stamp]').forEach((img) => {
-    stampPage(story, img.getAttribute('src')).then((url) => { img.src = url; }).catch(() => {});
+    stampPage(story, img.getAttribute('src'), undefined, Number(img.dataset.page) || 0).then((url) => { img.src = url; }).catch(() => {});
   });
 }
 
@@ -145,24 +145,24 @@ export function buildReaderSlides() {
   const pageSlides = pages.map((srcImg, idx) => `
     <div class="reader-slide" data-slide="${idx + 1}">
       <div class="reader-slide-inner p-3 sm:p-5">
-        <img data-stamp src="${escapeHtml(srcImg)}" alt="Page ${idx + 1}" class="max-w-full max-h-full object-contain shadow-2xl" />
+        <img data-stamp data-page="${idx + 1}" src="${escapeHtml(srcImg)}" alt="Page ${idx + 1}" class="max-w-full max-h-full object-contain shadow-2xl" />
       </div>
     </div>`).join('');
 
   const endSlide = `
     <div class="reader-slide" data-slide="${pages.length + 1}">
-      <div class="reader-slide-inner p-6">
+      <div class="reader-slide-inner reader-end px-6 pt-14 pb-24">
         <div class="end-card-in relative w-full max-w-sm rounded-3xl bg-[#141418]/95 border border-white/15 p-7 text-center space-y-4 overflow-hidden shadow-2xl">
           <span class="sparkle-dot bg-[#7C5CFC]" style="top:16%;left:18%;animation-delay:0s"></span>
           <span class="sparkle-dot bg-emerald-400" style="top:24%;right:20%;animation-delay:0.5s"></span>
           <span class="sparkle-dot bg-amber-300" style="bottom:22%;left:26%;animation-delay:1s"></span>
-          <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl text-emerald-300">✓</div>
+          <div class="reader-end-tick w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl text-emerald-300">✓</div>
           <div class="space-y-1">
             <div class="text-[11px] uppercase tracking-widest text-[#c4b5fd] font-semibold">Issue Complete</div>
             <h3 class="text-2xl font-bold text-white">The End</h3>
             <p class="text-xs text-zinc-400">You finished "${escapeHtml(story.title || 'Untitled Manga')}".</p>
           </div>
-          <div class="flex flex-col gap-2 pt-1">
+          <div class="reader-end-actions flex flex-col gap-2 pt-1">
             <button type="button" onclick="goToReaderSlide(0)" class="pill-btn w-full py-3 bg-[#7C5CFC] hover:bg-[#6B48F5] text-white text-xs font-semibold">Read Again</button>
             <button type="button" onclick="switchTab('library')" class="pill-btn w-full py-2.5 bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-200 text-xs font-semibold">Back to Library</button>
           </div>

@@ -1,5 +1,5 @@
 import { updateComicGate, setStoryStep } from '../../features/gates.js';
-import { draftStoryline } from '../../features/generate.js';
+import { draftStoryline } from '../../features/storyDraft.js';
 
 export default function StepStoryline() {
   return (
