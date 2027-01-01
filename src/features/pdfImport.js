@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { persistStories } from './storage.js';
 import { renderLibrary } from './library.js';
 import { addLog } from './console.js';
+import { BOOK, BOOK_KEYWORD, PRINT_SIDE, STANDARD_SIDE, isPrintQuality } from './pageFormat.js';
 
 export const MAX_FILE_MB = 50;
 export const MAX_PAGES = 40;
@@ -16,6 +17,41 @@ async function loadPdfJs() {
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   return pdfjs;
+}
+
+/** Longest side, in pixels, that the sharpest picture on a book page can give the art area. */
+async function sourceSide(pdfjs, page) {
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const sides = fnArray.flatMap((fn, i) => {
+    if (fn !== pdfjs.OPS.paintImageXObject) return [];
+    const [, w, h] = argsArray[i];
+    return [BOOK.art.height * Math.max(w / BOOK.art.width, h / BOOK.art.height)];
+  });
+  return sides.length ? Math.max(...sides) : Infinity;
+}
+
+/** The view that renders only the art area of a KomaGen book page, leaving out the white margin. */
+async function artViewport(pdfjs, page) {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const unit = Math.min(width / BOOK.width, height / BOOK.height);
+  const artWidth = BOOK.art.width * unit;
+  const artHeight = BOOK.art.height * unit;
+  const target = isPrintQuality() ? PRINT_SIDE : STANDARD_SIDE;
+  const side = Math.min(target, await sourceSide(pdfjs, page));
+  const scale = side / Math.max(artWidth, artHeight);
+  const offsetX = (-(width - artWidth) / 2) * scale;
+  const offsetY = (-(height - artHeight) / 2) * scale;
+  return {
+    viewport: page.getViewport({ scale, offsetX, offsetY }),
+    width: artWidth * scale,
+    height: artHeight * scale,
+  };
+}
+
+function wholeViewport(page) {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: MAX_SIDE / Math.max(width, height) });
+  return { viewport, width: viewport.width, height: viewport.height };
 }
 
 const cleanTitle = (value) => String(value || '').replace(/[<>"'&`\\]/g, '').replace(/_+/g, ' ').trim().slice(0, 80);
@@ -42,24 +78,26 @@ async function readPdf(file, onProgress) {
     });
     if (doc.numPages > MAX_PAGES) throw new Error(`The PDF has more than ${MAX_PAGES} pages.`);
 
+    const info = (await doc.getMetadata().catch(() => null))?.info || {};
+    const keywords = String(info.Keywords || '');
+    const isBook = keywords.includes(BOOK_KEYWORD);
+
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
       onProgress(n, doc.numPages);
       const page = await doc.getPage(n);
-      const { width, height } = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: MAX_SIDE / Math.max(width, height) });
+      const { viewport, width, height } = isBook ? await artViewport(pdfjs, page) : wholeViewport(page);
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
+      canvas.width = Math.round(width);
+      canvas.height = Math.round(height);
       await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
       // JPEG, because every browser can write it and the PDF export can read it.
       pages.push(canvas.toDataURL('image/jpeg', 0.85));
     }
 
-    const info = (await doc.getMetadata().catch(() => null))?.info || {};
     const title = cleanTitle(info.Title) || cleanTitle(file.name.replace(/\.pdf$/i, '')) || 'Imported comic';
-    const isRTL = String(info.Keywords || '').includes('komagen:rtl');
-    state.stories.unshift({ title, isRTL, pages, pageLayouts: [], imported: true, watermarked: String(info.Keywords || '').includes('komagen:wm') });
+    const isRTL = keywords.includes('komagen:rtl');
+    state.stories.unshift({ title, isRTL, pages, pageLayouts: [], imported: true, watermarked: keywords.includes('komagen:wm') });
     await persistStories();
     renderLibrary();
     addLog('info', 'Library', `Imported "${title}" (${pages.length} pages).`);

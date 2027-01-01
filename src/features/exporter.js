@@ -3,6 +3,7 @@ import { stampPage } from './watermark.js';
 import { jspdf } from '../lib/pdf.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
+import { BOOK, BOOK_KEYWORD } from './pageFormat.js';
 
 export function openExtractModal() {
   if (!state.activeStory) return;
@@ -63,23 +64,24 @@ async function buildPDF(story) {
   if (!story?.pages?.length) return;
   try {
     const { jsPDF } = jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-    const pw = pdf.internal.pageSize.getWidth();
-    const ph = pdf.internal.pageSize.getHeight();
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: [BOOK.width, BOOK.height] });
+    const { art } = BOOK;
     for (let i = 0; i < story.pages.length; i++) {
       if (i > 0) pdf.addPage();
       const dataUrl = await stampPage(story, story.pages[i]);
       const fmt = dataUrl.startsWith('data:image/webp') ? 'WEBP' : dataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
       const props = pdf.getImageProperties(dataUrl);
-      const ratio = Math.min(pw / props.width, ph / props.height);
+      // The whole picture, centred inside the margin, whatever its shape.
+      const ratio = Math.min(art.width / props.width, art.height / props.height);
       const w = props.width * ratio;
       const h = props.height * ratio;
-      const x = (pw - w) / 2;
-      const y = (ph - h) / 2;
+      const x = art.x + (art.width - w) / 2;
+      const y = art.y + (art.height - h) / 2;
       pdf.addImage(dataUrl, fmt, x, y, w, h);
     }
-    // Lets an importing copy of KomaGen keep the title and reading direction.
-    pdf.setProperties({ title: story.title || 'KomaGen comic', keywords: story.isRTL ? 'komagen:wm komagen:rtl' : 'komagen:wm' });
+    // Lets an importing copy of KomaGen keep the title and reading direction, and remove the margin.
+    const keywords = ['komagen:wm', BOOK_KEYWORD, ...(story.isRTL ? ['komagen:rtl'] : [])].join(' ');
+    pdf.setProperties({ title: story.title || 'KomaGen comic', keywords });
     pdf.save(`${(story.title || 'komagen').replace(/\s+/g, '_')}.pdf`);
     addLog('info', 'Export', `Exported ${story.pages.length}-page PDF for "${story.title}".`);
   } catch (e) {

@@ -1,6 +1,7 @@
 import { setStoryStep } from '../../features/gates.js';
 import { switchTab } from '../../features/ui.js';
 import { renderComicPages } from '../../features/comic.js';
+import PrintToggle from './PrintToggle.jsx';
 
 export default function StepPreview() {
   return (
@@ -22,6 +23,7 @@ export default function StepPreview() {
           Go to Hero
         </button>
       </div>
+      <PrintToggle />
       <button onClick={(event) => { renderComicPages(); }} id="genComicBtn" className="w-full py-3.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] text-white font-semibold text-sm shadow-lg shadow-[#7C5CFC]/20 disabled:opacity-45 disabled:cursor-not-allowed">
         {" Confirm & Generate Comic Pages "}
       </button>

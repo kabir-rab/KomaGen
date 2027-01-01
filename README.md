@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.30.** Beta: expect some rough edges.
+**Version 1.0.0-beta.31.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -24,6 +24,7 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 - Keep stories in a library and read them with zoom and full screen
 - Share comics as PDF files, and import ones others send you
 - A small KomaGen watermark on comic pages and exports
+- Book-shaped pages: every page is portrait, and PDFs are 6 × 9 inches
 - Export to PDF or PNG
 - Install it like an app on Android, iPhone, iPad and desktop
 - Read saved stories offline (creating needs the internet)
@@ -53,6 +54,9 @@ If you used a version before beta.28, close every KomaGen tab or the installed a
 
 ### 5. Open your library
 <img src="public/guide/5-library.jpg" alt="Open your library" width="260">
+
+### Printing as a book
+The PDF has 6 × 9 inch pages with a white margin. Before you make a comic, turn on **Print quality** for sharper pages. It uses more storage, may cost more with Google, and some image models can't do it. Comics made earlier keep their old shape and sharpness. Printers usually need more pages than one comic has.
 
 ### 6. Read and export
 <img src="public/guide/6-reader.jpg" alt="Read and export" width="260">

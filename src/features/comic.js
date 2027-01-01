@@ -10,6 +10,8 @@ import { ART_STYLES, GENRES } from './config.js';
 import { parseDataUrl } from './hero.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
 import { callGemini } from './api.js';
+import { KEY_EVENT } from './keyCheck.js';
+import { PAGE_ASPECT, PRINT_SIDE, STANDARD_SIDE, fitToPage, isPrintQuality } from './pageFormat.js';
 import { compressDataUrl, persistStories } from './storage.js';
 import { renderLibrary } from './library.js';
 import { renderReader } from './reader.js';
@@ -88,6 +90,34 @@ export function renderScenePreview() {
   }).join('');
 }
 
+// The shapes of request to try, best first. The last one is the plain request, with no page settings.
+function pageConfigs(print) {
+  const plain = { responseModalities: ['TEXT', 'IMAGE'] };
+  const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
+  return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
+}
+
+// Steps down to a simpler request when Google calls this one invalid (HTTP 400), and drops
+// the refused ones from `configs` so later pages start with what worked.
+async function requestPage(parts, configs, label) {
+  for (let i = 0; ; i++) {
+    let badKey = false;
+    const onKey = () => { badKey = true; };
+    window.addEventListener(KEY_EVENT, onKey);
+    try {
+      const res = await callGemini(state.imageModel, { contents: [{ parts }], generationConfig: configs[i] }, label);
+      configs.splice(0, i);
+      return res;
+    } catch (e) {
+      // A rejected key is also a 400; a simpler request would not help it.
+      if (e.message !== 'HTTP 400' || badKey || i === configs.length - 1) throw e;
+      addLog('warn', 'Comic', `${label}: the request was refused, trying again with fewer page settings.`);
+    } finally {
+      window.removeEventListener(KEY_EVENT, onKey);
+    }
+  }
+}
+
 export async function renderComicPages() {
   const storyReady = ensureDraftPages() && hasStoryDraft();
   if (!hasHeroBase() || !storyReady) {
@@ -107,6 +137,8 @@ export async function renderComicPages() {
     const pageLayouts = [];
     const usedLayouts = new Set();
     let prevImg = null;
+    const print = isPrintQuality();
+    const configs = pageConfigs(print);
     const totalPages = (script.pages || []).length;
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
@@ -124,16 +156,14 @@ export async function renderComicPages() {
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
-      const imgRes = await callGemini(state.imageModel, {
-        contents: [{ parts }],
-        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-      }, `Page ${p.page_number}`);
+      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
       const rawImgData = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-      const imgData = await compressDataUrl(rawImgData, 1280, 0.78);
-      prevImg = imgData;
+      const imgData = await fitToPage(rawImgData, print ? { longSide: PRINT_SIDE, quality: 0.9 } : { longSide: STANDARD_SIDE, quality: 0.78 });
+      // A print page is too big to send back as the continuity reference.
+      prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
     }
 

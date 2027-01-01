@@ -31,6 +31,8 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `hero.test.mjs` | Photo upload, likeness rules, removed photo stays removed |
 | `install.test.mjs` | Install arrow and installed app |
 | `updates.test.mjs` | New build applied when idle, held while busy, offline start |
+| `pageShape.test.mjs` | 2:3 pages, print quality, retry when a setting is refused |
+| `bookPdf.test.mjs` | 6 × 9 PDF and import without a second margin |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

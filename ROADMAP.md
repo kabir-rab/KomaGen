@@ -10,11 +10,12 @@ What the app does today is in [SPEC.md](SPEC.md).
 
 ## App
 - **Move screens to React state**, one at a time, starting with the hero steps.
-- **PDF export that fits the page to the art**, removing the thin white strips.
+- **Combine several comics into one book**, with a cover, to meet printers' minimum page counts.
 - **A smaller first download**, by splitting the main script.
 - **Bundle the fonts**, so the app looks the same offline.
 
 ## To check on real devices
+- That Google accepts the page shape and size settings (the console warns if not), and that a printed 6 × 9 book looks right.
 - Install, update and offline use on iPhone, iPad and Android.
 - Likeness with **Keep realistic features** on and off, using real Gemini output.
 - The install arrow on a phone held sideways.
