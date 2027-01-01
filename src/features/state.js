@@ -1,9 +1,12 @@
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './config.js';
 
+// The old key was written as 'false' by every fresh start, so it never recorded a real choice.
+localStorage.removeItem('komagen_keep_realistic');
+
 export let state = {
   apiKey: '',
   textModel: localStorage.getItem('komagen_text_model') || DEFAULT_TEXT_MODEL,
-  keepRealistic: localStorage.getItem('komagen_keep_realistic') === 'true',
+  keepRealistic: localStorage.getItem('komagen_keep_realistic_v2') !== 'false',
   imageModel: localStorage.getItem('komagen_image_model') || DEFAULT_IMAGE_MODEL,
   hero: null, // hydrated from IndexedDB by boot()
   heroHistory: [],

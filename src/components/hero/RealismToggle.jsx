@@ -11,7 +11,7 @@ export default function RealismToggle() {
   }, []);
   const toggle = () => {
     state.keepRealistic = !on;
-    try { localStorage.setItem('komagen_keep_realistic', String(!on)); } catch { /* optional preference */ }
+    try { localStorage.setItem('komagen_keep_realistic_v2', String(!on)); } catch { /* optional preference */ }
     setOn(!on);
   };
 

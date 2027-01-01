@@ -12,12 +12,11 @@ async function uploadPhoto(page) {
   await page.waitForSelector('#removeOrigBtn:not(.hidden)');
 }
 
-test('a photo makes a hero, with likeness rules when asked', async () => {
+test('a photo makes a hero, with likeness rules by default', async () => {
   const app = await openApp();
   try {
     await unlock(app.page);
     await uploadPhoto(app.page);
-    await app.page.getByRole('switch', { name: /Keep realistic/ }).click();
     await app.page.click('#convertPhotoBtn');
     await app.page.waitForFunction(() => document.getElementById('heroFlowSubtitle').textContent.includes('Step 4'));
     assert.match(app.gemini.requests[0], /Do NOT stylize/);
