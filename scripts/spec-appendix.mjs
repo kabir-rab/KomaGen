@@ -22,6 +22,7 @@ const appendix = [
   block('Hero and edit requests', 'src/features/generate.js', whole('src/features/generate.js')),
   block('Storyline requests', 'src/features/storyDraft.js', whole('src/features/storyDraft.js')),
   block('Page rendering request', 'src/features/comic.js', between('src/features/comic.js', '// The shapes of request', '\n    const newStory')),
+  block('Supporting characters: portraits and page wording', 'src/features/castArt.js', whole('src/features/castArt.js')),
   block('Cover art request', 'src/features/coverArt.js', whole('src/features/coverArt.js')),
   block('Page shape and print quality', 'src/features/pageFormat.js', whole('src/features/pageFormat.js')),
 ].join('\n');

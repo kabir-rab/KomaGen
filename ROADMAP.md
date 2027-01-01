@@ -9,6 +9,7 @@ What the app does today is in [SPEC.md](SPEC.md).
 - **A custom domain**, so other sites on the same `github.io` address cannot share browser storage.
 
 ## App
+- **See the character portraits before the pages are drawn**, and redraw any you do not like. Today they are made automatically while the comic is generated.
 - **Move screens to React state**, one at a time, starting with the hero steps.
 - **Combine several comics into one book**, to meet printers' minimum page counts.
 - **A smaller first download**, by splitting the main script.

@@ -5,7 +5,7 @@ import { escapeHtml } from './security.js';
 import { state } from './state.js';
 import { ensureDraftPages, hasHeroBase, hasStoryDraft, updateComicGate } from './gates.js';
 import { addLog } from './console.js';
-import { hideLoaderOverlay, showLoaderOverlay } from './loader.js';
+import { hideLoaderOverlay, setLoaderProgress, showLoaderOverlay } from './loader.js';
 import { ART_STYLES, GENRES } from './config.js';
 import { parseDataUrl } from './hero.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
@@ -17,6 +17,7 @@ import { renderLibrary } from './library.js';
 import { renderReader } from './reader.js';
 import { switchTab } from './ui.js';
 import { createCoverArt } from './coverArt.js';
+import { castList, castRule, charactersOnPage, createPortrait, portraitCast, portraitLabel } from './castArt.js';
 
 export const PAGE_LAYOUT_ARCHETYPES = [
   { id: 'splash_opener', label: 'Full-Bleed Splash Opener', grid: '1 giant hero establishing panel + 1 narrow bottom caption strip', gutters: 'thin edge bleed' },
@@ -139,6 +140,7 @@ export async function renderComicPages() {
   const origText = btn.textContent;
   btn.disabled = true;
   showLoaderOverlay('Drawing Manga Pages');
+  setLoaderProgress();
   try {
     const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
     const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
@@ -150,19 +152,37 @@ export async function renderComicPages() {
     const print = isPrintQuality();
     const configs = pageConfigs(print);
     const totalPages = (script.pages || []).length;
+    const heroName = state.hero?.name || '';
+    const cast = castList(script.characters?.supporting);
+    const toDraw = portraitCast(script.pages || [], cast, heroName);
+    // One step for each portrait and page, and one for the title page.
+    const steps = toDraw.length + totalPages + 1;
+    let done = 0;
+    const portraits = new Map();
+    for (const character of toDraw) {
+      btn.textContent = `Drawing ${character.name}...`;
+      setLoaderProgress(done++, steps, `Drawing ${character.name}`);
+      const portrait = await createPortrait(character, state.styleId);
+      if (portrait) portraits.set(character.name, portrait);
+    }
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
       const arch = p.dynamicLayout || pickDynamicPageLayout(p, idx, totalPages, state.genreId, usedLayouts);
       usedLayouts.add(arch.id);
       pageLayouts.push(arch.label);
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
+      setLoaderProgress(done++, steps, `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
+      const present = charactersOnPage(p, cast, heroName);
+      for (const { name } of present) {
+        if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+      }
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD}${castRule(present, portraits)} Panels:\n${safePanels}` });
       const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
@@ -176,6 +196,7 @@ export async function renderComicPages() {
     const newStory = { title: script.title || 'Untitled Manga', isRTL: state.isRTL, pages, pageLayouts };
     // Made while the hero is still here. Without art, the title page is drawn over page 1.
     btn.textContent = 'Drawing the title page...';
+    setLoaderProgress(done, steps, 'Title page');
     const art = await createCoverArt({ title: newStory.title, synopsis: script.synopsis || '', styleId: state.styleId, genreId: state.genreId, print });
     newStory.cover = { art, seed: crypto.getRandomValues(new Uint32Array(1))[0], styleId: state.styleId, hero: state.hero?.name || '' };
     state.stories.unshift(newStory);
@@ -198,6 +219,7 @@ export async function renderComicPages() {
     addLog('error', 'Comic', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');
   } finally {
+    setLoaderProgress();
     hideLoaderOverlay();
     btn.disabled = false;
     btn.textContent = origText;

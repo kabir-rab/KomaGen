@@ -51,7 +51,7 @@ Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name
 ### Create (Story Studio), three tabs
 A reset button asks, then clears the story.
 1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
-2. **Storyline:** editable title, summary and supporting character names and descriptions (add or remove). **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the title, summary, characters, hero, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated.
+2. **Storyline:** editable title, summary and supporting characters: name, role (`villain`, `ally` or `other`; missing or unknown means `other`) and a look description (hair, face, build, clothing, colours), with add and remove. **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the title, summary, characters, hero, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated.
 3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
 
 ### Library
@@ -87,7 +87,8 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. While waiting, show a full-screen loader with rotating lines.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. A failed portrait is logged and the page relies on the description. Portraits are not saved and the cover does not use them.
+6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **Fresh start.** After all pages render **and the story is saved**, open the reader and reset both the hero and story flows to blank. If a page or the save fails, keep everything.
 
@@ -426,20 +427,25 @@ From `src/features/storyDraft.js`.
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
-// A character may arrive as {name, description} or as a bare name.
+const ROLE_LABELS = { villain: 'Villain', ally: 'Ally', other: 'Other' };
+
+// A character may arrive as {name, role, description} or as a bare name.
 const character = (value) => (typeof value === 'string'
-  ? { name: value.trim(), description: '' }
-  : { name: text(value?.name), description: text(value?.description) });
+  ? { name: value.trim(), role: 'other', description: '' }
+  : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
 function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
   document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
     <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
       <div class="flex gap-2">
-        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} text-sm font-semibold" />
+        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
+        <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
+          ${CHARACTER_ROLES.map((role) => `<option value="${role}"${role === roleOf(c.role) ? ' selected' : ''}>${ROLE_LABELS[role]}</option>`).join('')}
+        </select>
         <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
       </div>
-      <textarea data-field="description" rows="2" placeholder="Short description" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
+      <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
     </div>
   `).join('');
 }
@@ -447,7 +453,7 @@ function renderCharacters(list) {
 export function addCharacter() {
   if (!state.draftScript) return;
   syncDraftFromInputs();
-  state.draftScript.characters.supporting.push({ name: '', description: '' });
+  state.draftScript.characters.supporting.push({ name: '', role: 'other', description: '' });
   renderCharacters(state.draftScript.characters.supporting);
   updateComicGate();
 }
@@ -507,8 +513,9 @@ Required JSON schema:
 {
   "title": "Short Catchy Title",
   "synopsis": "2-3 sentence summary of the storyline",
-  "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "description": "Short description"}]}
-}`;
+  "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
+}
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
@@ -540,10 +547,11 @@ export async function createScenes() {
     const { hero, supporting } = storyCharacters();
     const cast = {
       hero: { name: hero.name, description: clean(hero.description, 'Hero description') },
-      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), description: clean(c.description, 'Character description') }))
+      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), role: roleOf(c.role), description: clean(c.description, 'Character description') }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
 The title, synopsis and characters below are confirmed. Use exactly these character names, never rename them, and add no other named characters.
+In each panel's action, call every character who appears by name.
 Required JSON schema:
 {
   "pages": [
@@ -615,6 +623,7 @@ export async function renderComicPages() {
   const origText = btn.textContent;
   btn.disabled = true;
   showLoaderOverlay('Drawing Manga Pages');
+  setLoaderProgress();
   try {
     const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
     const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
@@ -626,19 +635,37 @@ export async function renderComicPages() {
     const print = isPrintQuality();
     const configs = pageConfigs(print);
     const totalPages = (script.pages || []).length;
+    const heroName = state.hero?.name || '';
+    const cast = castList(script.characters?.supporting);
+    const toDraw = portraitCast(script.pages || [], cast, heroName);
+    // One step for each portrait and page, and one for the title page.
+    const steps = toDraw.length + totalPages + 1;
+    let done = 0;
+    const portraits = new Map();
+    for (const character of toDraw) {
+      btn.textContent = `Drawing ${character.name}...`;
+      setLoaderProgress(done++, steps, `Drawing ${character.name}`);
+      const portrait = await createPortrait(character, state.styleId);
+      if (portrait) portraits.set(character.name, portrait);
+    }
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
       const arch = p.dynamicLayout || pickDynamicPageLayout(p, idx, totalPages, state.genreId, usedLayouts);
       usedLayouts.add(arch.id);
       pageLayouts.push(arch.label);
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
+      setLoaderProgress(done++, steps, `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
+      const present = charactersOnPage(p, cast, heroName);
+      for (const { name } of present) {
+        if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+      }
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD}${castRule(present, portraits)} Panels:\n${safePanels}` });
       const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
@@ -648,6 +675,110 @@ export async function renderComicPages() {
       prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
     }
+```
+
+### Supporting characters: portraits and page wording
+From `src/features/castArt.js`.
+
+```js
+// Keeps supporting characters looking the same: who is on which page, their reference portraits,
+// and what each page request says about them. Portraits are used for one comic and never saved.
+
+export const MAX_PORTRAITS = 3;
+const ROLE_ORDER = { villain: 0, ally: 1, other: 2 };
+const ARTICLES = /^(the|a|an)\s+/i;
+const TITLES = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|captain|capt|king|queen|prince|princess|uncle|aunt|auntie|grandma|grandpa|granny|sensei|master|officer|detective|general|sergeant|old|young|little|big)\.?\s+)+/i;
+
+/** The supporting characters as they are written into prompts. */
+export const castList = (supporting = []) => supporting.filter((c) => c.name).map((c) => ({
+  name: cleanPromptForSafety(c.name, 'Character name').cleaned,
+  role: roleOf(c.role),
+  description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+}));
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The ways a script may write a name: the whole of it, without "The" or a title, or the first name.
+function aliases(name) {
+  const full = name.trim();
+  const bare = full.replace(ARTICLES, '').replace(TITLES, '');
+  // "The Shadow King" is not called "Shadow".
+  const first = ARTICLES.test(full) ? '' : bare.split(/\s+/)[0];
+  return [...new Set([full, full.replace(ARTICLES, ''), bare, first].filter((a) => a.length > 1))];
+}
+
+// Capitals matter, so that a character called Will or Hope is not found in every "will" and "hope".
+function spellings(alias) {
+  const capitals = alias.replace(/(^|\s)(\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase());
+  return [...new Set([alias, capitals, alias.toUpperCase()])].map(escape).join('|');
+}
+
+// Japanese and Chinese are written without spaces, so there are no word edges to look for.
+const pattern = (alias) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(alias)
+  ? new RegExp(spellings(alias), 'gu')
+  : new RegExp(`(?<![\\p{L}\\p{N}])(?:${spellings(alias)})(?![\\p{L}\\p{N}])`, 'gu'));
+
+/** The members of the cast whom the page's actions and dialogue name. The hero's name never counts for them. */
+export function charactersOnPage(page, cast, heroName = '') {
+  let text = (page?.panels || []).map((p) => `${p.action || ''} ${p.dialogue || ''}`).join('\n');
+  const names = [heroName, ...cast.map((c) => c.name)].map((name) => (name ? aliases(name) : []));
+  const uses = new Map();
+  for (const own of names) for (const alias of own) uses.set(alias.toLowerCase(), (uses.get(alias.toLowerCase()) || 0) + 1);
+  // A short form two people share says nothing about which of them is meant; a whole name always counts.
+  const candidates = names.flatMap((own, who) => own
+    .filter((alias, i) => i === 0 || uses.get(alias.toLowerCase()) === 1)
+    .map((alias) => ({ alias, who })));
+  // Longest first, so that "Dark Kai" is not also taken for "Kai".
+  candidates.sort((a, b) => b.alias.length - a.alias.length);
+  const found = new Set();
+  for (const { alias, who } of candidates) {
+    text = text.replace(pattern(alias), () => { found.add(who); return '\n'; });
+  }
+  return cast.filter((_, i) => found.has(i + 1));
+}
+
+/** Who gets a portrait: those the scenes name, villains first, then allies, then others. */
+export function portraitCast(pages, cast, heroName) {
+  const named = new Set(pages.flatMap((page) => charactersOnPage(page, cast, heroName)));
+  return cast.filter((c) => named.has(c)).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]).slice(0, MAX_PORTRAITS);
+}
+
+export const portraitPrompt = (character, style) =>
+  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+
+/** Resolves to an image data URL, or null if it could not be made. Never throws. */
+export async function createPortrait(character, styleId) {
+  try {
+    const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
+    const res = await requestPage([{ text: portraitPrompt(character, style.prompt) }], pageConfigs(false), `Portrait of ${character.name}`);
+    const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
+    if (!image) throw new Error('No image returned');
+    const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
+    const portrait = await fitToPage(raw, { longSide: STANDARD_SIDE, quality: 0.8 });
+    // fitToPage hands back its input when the picture cannot be read; such a picture must not reach a page request.
+    if (portrait === raw) throw new Error('The picture could not be read');
+    return portrait;
+  } catch (e) {
+    addLog('warn', 'Comic', `The portrait of ${character.name} could not be made (${e.message}). Their description is used instead.`);
+    return null;
+  }
+}
+
+export const portraitLabel = (character) =>
+  `Reference portrait of ${character.name}, a supporting character who is NOT the hero:`;
+
+/** What a page request says about the supporting characters on it. `drawn` are those whose portrait is attached. */
+export function castRule(present, drawn) {
+  if (!present.length) return '';
+  const lines = present.map((c) => {
+    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const ref = drawn.has(c.name)
+      ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
+      : ' Keep face, hair, build, outfit and colours the same in every panel.';
+    return `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).${look}${ref}`;
+  });
+  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
+}
 ```
 
 ### Cover art request

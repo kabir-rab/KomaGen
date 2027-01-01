@@ -13,6 +13,7 @@ export default function LoaderOverlay() {
       <p id="loaderMessage" className="text-xs text-[#d8b4fe] mt-1.5 max-w-xs min-h-[2.25rem]">
         Warming up the ink pens and speed lines...
       </p>
+      <p id="loaderCount" className="text-xs text-zinc-300 mt-1 min-h-[1rem]" />
       <div className="mt-4 flex items-center gap-1.5">
         <span className="w-2 h-2 rounded-full bg-[#7C5CFC] animate-bounce" style={{ "animationDelay": "0ms" }} />
         <span className="w-2 h-2 rounded-full bg-[#a78bfa] animate-bounce" style={{ "animationDelay": "150ms" }} />

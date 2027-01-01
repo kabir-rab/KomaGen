@@ -42,6 +42,7 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `pageHeader.test.mjs` | No title or page number is requested in the art |
 | `heroEdit.test.mjs` | Edits change only what was picked; undo |
 | `storyStages.test.mjs` | Plot confirmed before scenes; stale scenes blocked |
+| `cast.test.mjs` | Character roles, portraits only for named characters, a failed portrait |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

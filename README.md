@@ -21,6 +21,7 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 - Plan a story, edit its storyline and panels, then render the pages
 - Choose genre, art style, page count and right-to-left reading
 - Keep realistic features (on by default): keep your face, build, beard and hair from a photo
+- Villains and supporting characters that look the same from page to page
 - Keep stories in a library and read them with zoom and full screen
 - Share comics as PDF files, and import ones others send you
 - Page numbers, the story title and a small KomaGen logo along the bottom of pages and exports
@@ -54,7 +55,7 @@ When you customise your hero, only what you pick is changed. **Undo last change*
 
 ### 4. Write a story
 
-First check the title, plot and character names. Then tap **Confirm & create scenes**. If you change any of them later, create the scenes again.
+First check the title, plot and characters. Each character has a role (villain, ally or other) and a description of how they look, which you can edit. To keep them looking the same on every page, KomaGen draws a reference picture of up to three of the characters named in your scenes, villains first. Each one is an extra image request on your Gemini key. Then tap **Confirm & create scenes**. If you change any of them later, create the scenes again.
 <img src="public/guide/4-story.jpg" alt="Write a story" width="260">
 
 ### 5. Open your library
