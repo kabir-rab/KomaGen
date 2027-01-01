@@ -1,56 +1,82 @@
 import * as lucide from '../lib/icons.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
-import { scanTextSafety } from './safety.js';
+import { sanitizeHeroName, scanTextSafety } from './safety.js';
 import { renderScenePreview } from './comic.js';
 
 export function hasHeroBase() {
   return Boolean(state.hero?.image);
 }
 
+/** Copies the step 2 fields into the draft. The fields are the truth, even when left empty. */
 export function syncDraftFromInputs() {
+  const draft = state.draftScript;
+  if (!draft) return;
   const titleEl = document.getElementById('draftTitleInput');
   const synEl = document.getElementById('draftSynopsisInput');
-  if (state.draftScript) {
-    if (titleEl && titleEl.value.trim()) state.draftScript.title = titleEl.value.trim();
-    if (synEl && synEl.value.trim()) state.draftScript.synopsis = synEl.value.trim();
-  }
-}
-
-export function hasStoryDraft() {
-  syncDraftFromInputs();
-  if (!state.draftScript) return false;
-  if (Array.isArray(state.draftScript.pages) && state.draftScript.pages.length > 0) return true;
-  const hasTitle = Boolean((state.draftScript.title || '').trim());
-  const hasSyn = Boolean((state.draftScript.synopsis || '').trim());
-  return hasTitle && hasSyn;
-}
-
-export function ensureDraftPages() {
-  syncDraftFromInputs();
-  if (!state.draftScript) return false;
-  if (!Array.isArray(state.draftScript.pages) || state.draftScript.pages.length === 0) {
-    const count = Math.max(1, Math.min(4, Number(state.pageCount) || 2));
-    const syn = (state.draftScript.synopsis || document.getElementById('storyPrompt')?.value || 'Hero adventure').trim();
-    state.draftScript.pages = Array.from({ length: count }, (_, idx) => ({
-      page_number: idx + 1,
-      layout: 'Dynamic manga layout',
-      panels: [{
-        panel: 1,
-        camera: idx === 0 ? 'Wide establishing shot' : 'Dynamic close-up',
-        action: `${syn} (Page ${idx + 1})`,
-        dialogue: ''
-      }]
+  const list = document.getElementById('draftCharacterList');
+  if (titleEl) draft.title = titleEl.value.trim();
+  if (synEl) draft.synopsis = synEl.value.trim();
+  if (list) {
+    draft.characters.supporting = [...list.querySelectorAll('[data-character]')].map((row) => ({
+      name: row.querySelector('[data-field="name"]').value.trim(),
+      description: row.querySelector('[data-field="description"]').value.trim()
     }));
-    addLog('warn', 'StoryFlow', `Rebuilt ${count} placeholder page scripts from your draft so comic generation can proceed.`);
   }
-  return true;
+}
+
+/** The cast as it would be sent now: the app's hero, then every supporting character with a name. */
+export function storyCharacters() {
+  const saved = state.draftScript?.characters;
+  return {
+    hero: {
+      name: sanitizeHeroName(state.hero?.name || 'Hero').name,
+      description: (state.hero?.description || saved?.hero?.description || 'Anime hero').trim()
+    },
+    supporting: (saved?.supporting || []).filter((c) => c.name)
+  };
+}
+
+/** Everything the scenes are written from. Scenes made from a different value are stale. */
+export function sceneKey() {
+  syncDraftFromInputs();
+  const { title, synopsis } = state.draftScript || {};
+  return JSON.stringify([title, synopsis, storyCharacters(), state.pageCount, state.genreId, state.styleId, state.isRTL]);
+}
+
+/** True only when there are scenes and nothing they were written from has changed. */
+export function hasStoryDraft() {
+  if (!state.draftScript?.pages?.length) return false;
+  return state.draftScript.scenesKey === sceneKey();
+}
+
+// comic.js asks this before drawing. Scenes are never made up here: they must exist and be current.
+export function ensureDraftPages() {
+  return hasStoryDraft();
+}
+
+/** Step 2's hero line, stale warning and button label. */
+function updateStorylineStatus() {
+  const draft = state.draftScript;
+  const fresh = hasStoryDraft();
+  const stale = Boolean(draft?.pages?.length) && !fresh;
+  const hero = draft ? storyCharacters().hero : null;
+  const nameEl = document.getElementById('draftHeroName');
+  const descEl = document.getElementById('draftHeroDesc');
+  if (nameEl) nameEl.textContent = hero?.name || '';
+  if (descEl) descEl.textContent = hero?.description || '';
+  document.getElementById('sceneStaleNote')?.classList.toggle('hidden', !stale);
+  const btn = document.getElementById('createScenesBtn');
+  if (btn && !btn.disabled) {
+    btn.textContent = fresh ? 'View scenes →' : stale ? 'Confirm & recreate scenes →' : 'Confirm & create scenes →';
+  }
 }
 
 export function updateComicGate() {
   const btn = document.getElementById('genComicBtn');
   const note = document.getElementById('comicGateNote');
   const text = document.getElementById('comicGateText');
+  updateStorylineStatus();
   if (!btn || !note) return;
   const heroReady = hasHeroBase();
   const storyReady = hasStoryDraft();
@@ -60,7 +86,13 @@ export function updateComicGate() {
     const missing = [];
     if (!heroReady) missing.push('Hero character');
     if (!storyReady) missing.push('Story draft');
-    if (text) text.textContent = `Complete ${missing.join(' & ')} before generating the comic output.`;
+    const stale = Boolean(state.draftScript?.pages?.length) && !storyReady;
+    if (text) {
+      text.textContent = stale
+        ? 'These scenes are out of date. Go back to 2. Storyline and recreate them.'
+        : `Complete ${missing.join(' & ')} before generating the comic output.`;
+    }
+    document.getElementById('comicGateHeroBtn')?.classList.toggle('hidden', heroReady);
     note.classList.remove('hidden');
   } else {
     note.classList.add('hidden');
@@ -85,6 +117,10 @@ export function setStoryStep(n) {
     return;
   }
   syncDraftFromInputs();
+  if (n === 3 && !hasStoryDraft()) {
+    addLog('warn', 'StoryFlow', 'Create the scenes from your storyline first.');
+    n = 2;
+  }
   state.storyStep = n;
   [1, 2, 3].forEach(i => {
     document.getElementById('story-step-' + i).classList.toggle('hidden', i !== n);

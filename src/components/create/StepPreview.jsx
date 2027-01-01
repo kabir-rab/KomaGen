@@ -19,7 +19,7 @@ export default function StepPreview() {
         <span id="comicGateText">
           Complete both Character and Story before generating the comic.
         </span>
-        <button type="button" onClick={(event) => { switchTab('hero'); }} className="text-[#c4b5fd] underline shrink-0">
+        <button type="button" id="comicGateHeroBtn" onClick={(event) => { switchTab('hero'); }} className="text-[#c4b5fd] underline shrink-0">
           Go to Hero
         </button>
       </div>
