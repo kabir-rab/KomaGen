@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.36.** Beta: expect some rough edges.
+**Version 1.0.0-beta.37.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -49,6 +49,8 @@ If you used a version before beta.28, close every KomaGen tab or the installed a
 
 ### 3. Create your hero
 <img src="public/guide/3-mode.jpg" alt="Create your hero" width="260">
+
+When you customise your hero, only what you pick is changed. **Undo last change** takes you back. Some hairstyles add hair.
 
 ### 4. Write a story
 <img src="public/guide/4-story.jpg" alt="Write a story" width="260">

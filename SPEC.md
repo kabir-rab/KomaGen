@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.36.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.37.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -41,7 +41,7 @@ A preview stage sits above. A restart button asks, then clears the hero.
 1. **Name.** Empty field. Live safety status ("Safe name" or "Flagged"); nothing shown when empty. **Next** or Enter; an empty name says "Please enter a character name". Trim, remove `<>`, at most 32 characters.
 2. **Creation mode.** **Text to Character** or **Upload Image**.
 3. **Text:** description box (empty, with an example placeholder) and **Generate**. **Photo:** drop zone or tap, upload status line, **Keep realistic features** switch (on by default; a choice lasts until the next fresh start), clear-photo button, **Generate**.
-4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**.
+4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**. Both drop-downs start on "Keep current". An edit sends **only** what was just picked or typed, and picks reset afterwards. A colour-only change keeps cut, length, hairline, thinning areas and adds no hair. A note warns that some styles add hair. **Undo last change** restores the previous hero (until reload).
 5. **Finalise.** **Download / Save** (watermarked PNG), **Tweak More**, **Start Story**, **Start Over**.
 
 Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name. With a photo, the stage shows original and result side by side, then shrinks the original to a corner badge. Tapping a picture opens it full screen with zoom. A failed generation stays on the step and opens the console.
@@ -84,7 +84,7 @@ Six steps, each a screenshot, title and one instruction, with Back and Next: add
 All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-api-key` header, never in the address. HTTP 429 or `RESOURCE_EXHAUSTED` shows the rate banner. 401, 403 or `API_KEY_INVALID` locks the app. Image calls ask for `responseModalities: ['TEXT', 'IMAGE']`; the storyline call asks for `application/json`.
 
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
-2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change.
+2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline:** JSON with title, synopsis, characters and pages of panels. If pages are missing, build placeholders from the summary.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
 5. While waiting, show a full-screen loader with rotating lines.
@@ -239,36 +239,105 @@ export const TEXT_SAFETY_GUARD = 'STRICT SAFETY RULES: Family-friendly/teen-safe
 From `src/features/likeness.js`.
 
 ```js
-// Prompts for “Keep realistic features” (written for Nano Banana image models).
+// Prompts for “Keep realistic features” (written for Nano Banana image models), and for edits.
 // The art style is limited to rendering, because words like “anime” alone pull faces towards generic eyes and jawlines.
-const LOCK = [
-  'Do NOT stylize, reshape, beautify or idealize the facial features. Keep realistic proportions.',
-  'Match the real person exactly: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose width and length; lip shape and mouth width; ears.',
-  'Keep their skin tone, apparent age, wrinkles, moles, scars and other marks, and glasses if worn.',
-  'Keep facial hair exactly as it is (style, length, density, colour and edges). Never add or remove a beard, moustache or stubble.',
-  'Keep the same hairstyle, hairline, parting, length, texture and colour.',
-  'Keep the same body shape, build, weight, shoulder width and height proportions. Do not slim, enlarge or add muscle.',
-  'No enlarged anime eyes, no pointed chin, no tiny nose.',
-].join(' ');
+// A "change" is { hairColor, hairStyle, skin, outfit, custom: [typed requests] }; every key is optional.
+// Nothing here may tell the model to keep an attribute that the change replaces.
+const typed = (c) => (c.custom || []).filter(Boolean);
+
+const LABELS = { hairColor: 'hair colour', hairStyle: 'hairstyle', skin: 'skin tone', outfit: 'outfit' };
+
+const listChanges = (c) => [
+  ...Object.keys(LABELS).filter((key) => c[key]).map((key) => `${LABELS[key]}: ${c[key]}`),
+  ...typed(c).map((text) => `"${text}"`),
+].join('; ');
+
+/** Words the change the user has just asked for, naming only what they picked or typed. */
+export function editInstructions(now) {
+  const custom = typed(now);
+  const parts = [];
+  if (now.hairStyle && now.hairColor) {
+    parts.push(`change the hairstyle to ${now.hairStyle} and the hair colour to ${now.hairColor}`);
+  } else if (now.hairStyle) {
+    parts.push(`change the hairstyle to ${now.hairStyle}; keep the same hair colour`);
+  } else if (now.hairColor) {
+    const unless = custom.length ? ' (unless the typed request says otherwise)' : '';
+    parts.push(`change only the colour of the existing hair to ${now.hairColor}; keep the same cut, length, hairline, parting, thinning areas and bald scalp; do not add any hair${unless}`);
+  }
+  if (now.skin) parts.push(`change the skin tone to ${now.skin}`);
+  if (now.outfit) parts.push(`change the outfit to: ${now.outfit}`);
+  return [...parts, ...custom].join('; ');
+}
+
+// Likeness rules, leaving out whatever the change replaces.
+function lock(c = {}) {
+  const custom = typed(c).length > 0;
+  const hair = !c.hairStyle && !c.hairColor ? 'Keep the same hairstyle, hairline, parting, length, texture and colour.'
+    : !c.hairStyle ? 'Keep the same hairstyle, hairline, parting, length and texture.'
+    : !c.hairColor ? 'Keep the same hair colour.'
+    : '';
+  return [
+    'Do NOT stylize, reshape, beautify or idealize the facial features. Keep realistic proportions.',
+    'Match the real person exactly: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose width and length; lip shape and mouth width; ears.',
+    `Keep their ${c.skin ? '' : 'skin tone, '}apparent age, wrinkles, moles, scars and other marks, and glasses if worn.`,
+    'Keep facial hair exactly as it is (style, length, density, colour and edges). Never add or remove a beard, moustache or stubble.',
+    hair,
+    c.hairStyle ? '' : `Never add hair where scalp shows: keep thinning areas and bald patches as they are${custom ? ', unless a requested change explicitly asks for more hair' : ''}.`,
+    'Keep the same body shape, build, weight, shoulder width and height proportions. Do not slim, enlarge or add muscle.',
+    'No enlarged anime eyes, no pointed chin, no tiny nose.',
+  ].filter(Boolean).join(' ');
+}
+
+// Typed requests can name anything, so they outrank the rules.
+const scope = (c) => (typed(c).length ? 'The following rules apply only to what the requested changes do not explicitly alter. ' : '');
 
 const renderStyle = (style) =>
   `Art style (${style}) applies ONLY to linework, shading, colour and background, never to anatomy or facial features.`;
 
 export const realisticPhotoPrompt = (style, guard) =>
-  `The attached photo shows a real person. Redraw this exact person as an illustrated comic character: front-facing, head to waist (full body only if the photo shows it), plain light grey background. They must be instantly recognisable to someone who knows them. ${LOCK} Where something is not visible in the photo, keep it consistent with what is. ${renderStyle(style)} ${guard}`;
+  `The attached photo shows a real person. Redraw this exact person as an illustrated comic character: front-facing, head to waist (full body only if the photo shows it), plain light grey background. They must be instantly recognisable to someone who knows them. ${lock()} Where something is not visible in the photo, keep it consistent with what is. ${renderStyle(style)} ${guard}`;
 
-export const realisticEditPrompt = (style, edit, guard) =>
-  `Edit the first image (the character). The second image, if present, is the real photo and is the authority on likeness. Change ONLY this: "${edit}". Everything not named in that change stays identical, including pose, framing and background. ${LOCK} ${renderStyle(style)} ${guard}`;
+/** `now` is the change being made; `prior` holds earlier changes, which the photo must not undo. */
+export function realisticEditPrompt(style, now, guard, prior = {}) {
+  const earlier = { ...prior };
+  for (const key of Object.keys(LABELS)) if (now[key]) delete earlier[key];
+  const kept = listChanges(earlier);
+  // Rules cover what is being changed now and what was changed before.
+  const all = { ...earlier, ...now, custom: [...typed(earlier), ...typed(now)] };
+  return `Edit the first image (the character). The second image, if present, is the real photo and is the authority on likeness for everything that has not been changed. Change ONLY this: "${editInstructions(now)}". Everything not named in that change stays identical to the first image, including pose, framing and background.${kept ? ` Earlier changes already in the first image override the photo; keep them unless the change above replaces them: ${kept}.` : ''} ${scope(all)}${lock(all)} ${renderStyle(style)} ${guard}`;
+}
 
-// `changes` lists attributes the user changed after the photo; see heroChanges in the edit block.
-export const realisticPageRule = (style, changes) =>
-  `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build. Keep them identical in every panel, angle and expression. ${LOCK} ${renderStyle(style)}`;
+export function styledEditPrompt(style, now, guard) {
+  const keep = [
+    !now.hairStyle && 'hairstyle, hair length and hairline',
+    !now.hairColor && 'hair colour',
+    !now.skin && 'skin tone',
+    !now.outfit && 'outfit',
+  ].filter(Boolean).join(', ');
+  const scalp = now.hairStyle ? '' : ` Never add hair where scalp shows${typed(now).length ? ' unless the change explicitly asks for more hair' : ''}.`;
+  return `IDENTITY-LOCKED EDIT: Keep the exact same face, pose, framing, background, and art style (${style}). Change ONLY this: "${editInstructions(now)}". Everything not named in that change stays identical${keep ? `, including ${keep}` : ''}.${scalp} ${guard}`;
+}
+
+/** `changes` is what the user changed after the photo (state.hero.changes); it outranks the photo. */
+export function realisticPageRule(style, changes) {
+  const c = changes || {};
+  const list = listChanges(c);
+  const override = list
+    ? ` The user changed these after the photo was taken: ${list}. These changes override the real photo: follow the character sheet for them in every panel.`
+    : '';
+  return `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build${list ? ', except for the changes listed below' : ''}. Keep them identical in every panel, angle and expression.${override} ${scope(c)}${lock(c)} ${renderStyle(style)}`;
+}
 ```
 
 ### Hero and edit requests
 From `src/features/generate.js`.
 
 ```js
+function mergeChanges(before = {}, now) {
+  const custom = [...(before.custom || []), ...(now.custom || [])];
+  return { ...before, ...now, ...(custom.length ? { custom } : {}) };
+}
+
 export async function generateHero(mode) {
   const isPhoto = mode === 'photo';
   const isEdit = mode === 'edit';
@@ -287,17 +356,14 @@ export async function generateHero(mode) {
 
     const descSan = cleanPromptForSafety(document.getElementById('heroDesc').value || '', 'Character description');
     const desc = descSan.cleaned;
-    const editRawInput = (document.getElementById('heroEditPrompt')?.value || '').trim();
-    const presetSummary = (typeof buildPresetPromptSummary === 'function') ? buildPresetPromptSummary() : '';
-    let combinedEdit = editRawInput;
-    if (isEdit && presetSummary && !editRawInput.toLowerCase().includes(presetSummary.toLowerCase())) {
-      combinedEdit = [presetSummary, editRawInput].filter(Boolean).join('; ');
-    } else if (isEdit && !combinedEdit) {
-      combinedEdit = presetSummary;
-    }
-    if (isEdit && !combinedEdit) throw new Error('Select a preset (hair, skin, outfit) or type a custom tweak first.');
-    const editSan = cleanPromptForSafety(combinedEdit, 'Attribute edit');
-    const editText = editSan.cleaned;
+    // Only what was picked or typed for this edit; the summary the picks put in the box is not typed text.
+    let typedText = isEdit ? (document.getElementById('heroEditPrompt')?.value || '').trim() : '';
+    const presetSummary = buildPresetPromptSummary();
+    if (presetSummary) typedText = typedText.replace(presetSummary, '').replace(/^[;,\s]+|[;,\s]+$/g, '');
+    if (typedText) typedText = cleanPromptForSafety(typedText, 'Attribute edit').cleaned;
+    const now = isEdit ? { ...pickedChanges(), ...(typedText ? { custom: [typedText] } : {}) } : {};
+    const editText = editInstructions(now);
+    if (isEdit && !editText) throw new Error('Select a preset (hair, skin, outfit) or type a custom tweak first.');
 
     const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
     const parts = [];
@@ -310,7 +376,7 @@ export async function generateHero(mode) {
     } else if (isEdit && state.hero?.image) {
       parts.push({ inlineData: parseDataUrl(state.hero.image) });
       if (realistic && state.hero.originalImage) parts.push({ inlineData: parseDataUrl(state.hero.originalImage) });
-      promptText = realistic ? realisticEditPrompt(style.prompt, editText, IMAGE_SAFETY_GUARD) : `IDENTITY-LOCKED EDIT: Keep the exact same face, pose, framing, background, and art style (${style.prompt}). Apply ONLY: "${editText}". ${IMAGE_SAFETY_GUARD}`;
+      promptText = realistic ? realisticEditPrompt(style.prompt, now, IMAGE_SAFETY_GUARD, state.hero.changes) : styledEditPrompt(style.prompt, now, IMAGE_SAFETY_GUARD);
     } else {
       promptText = `Anime/manga character reference sheet (front view upper body, plain light gray background). Description: ${desc}. Style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
     }
@@ -321,18 +387,22 @@ export async function generateHero(mode) {
     }, isPhoto ? 'Photo-to-Anime' : isEdit ? 'Hero Edit' : 'Hero Text');
     const imgPart = (data?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
     if (!imgPart) throw new Error('No image returned by model.');
-    if (state.hero?.image) state.heroHistory.push({ ...state.hero });
+    // A new conversion or text hero starts with no changes; an edit adds to what is already there.
+    const changes = isEdit ? mergeChanges(state.hero?.changes, now) : null;
+    // The drawn placeholder shown while picking presets is not part of the version to restore.
+    if (state.hero?.image) state.heroHistory.push({ ...state.hero, isSvgPreview: false });
     state.hero = {
       name,
       description: isEdit ? `${desc}; edited: ${editText}` : desc,
       image: `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`,
       originalImage: state.hero?.originalImage || null,
       keepRealistic: realistic,
+      ...(changes ? { changes } : {}),
       sourceLabel: isPhoto ? 'Photo Match' : isEdit ? 'Customized' : 'Generated'
     };
     state.hero.image = await compressDataUrl(state.hero.image, 1024, 0.8);
     await persistHero();
-    if (isEdit) document.getElementById('heroEditPrompt').value = '';
+    resetHeroPicks();
     renderHero();
     if (isPhoto || !isEdit) setHeroStep(2);
     return true;

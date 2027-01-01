@@ -40,6 +40,7 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `marks.test.mjs` | Logo and page title marks |
 | `readerLayout.test.mjs` | The reader fits every screen size; nothing at the top |
 | `pageHeader.test.mjs` | No title or page number is requested in the art |
+| `heroEdit.test.mjs` | Edits change only what was picked; undo |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered
