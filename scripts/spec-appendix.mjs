@@ -20,7 +20,8 @@ const appendix = [
   block('Safety guards added to prompts', 'src/features/safety.js', read('src/features/safety.js').split('\n').filter((l) => /^export const (IMAGE|TEXT)_SAFETY_GUARD/.test(l)).join('\n')),
   block('Likeness prompts', 'src/features/likeness.js', whole('src/features/likeness.js')),
   block('Hero, edit and storyline requests', 'src/features/generate.js', whole('src/features/generate.js')),
-  block('Page rendering request', 'src/features/comic.js', between('src/features/comic.js', 'export async function renderComicPages', '\n    const newStory')),
+  block('Page rendering request', 'src/features/comic.js', between('src/features/comic.js', '// The shapes of request', '\n    const newStory')),
+  block('Page shape and print quality', 'src/features/pageFormat.js', whole('src/features/pageFormat.js')),
 ].join('\n');
 
 const START = '<!-- appendix:start -->';

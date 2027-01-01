@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.30.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.31.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -52,7 +52,7 @@ Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name
 A reset button asks, then clears the story.
 1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
 2. **Storyline:** editable title and summary, **Re-draft**, **Review Scenes**. Needs a draft.
-3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). **Confirm & Generate Comic Pages** is enabled only with a hero picture and a draft; otherwise say what is missing.
+3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
 
 ### Library
 Storage used against quota with a bar (warn at 82%), **Import a PDF comic**, then stories newest first: title, page count, LTR or RTL, **PDF**, delete (asks first). Tap to open. Empty state: "No saved stories yet."
@@ -85,12 +85,12 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change.
 3. **Storyline:** JSON with title, synopsis, characters and pages of panels. If pages are missing, build placeholders from the summary.
-4. **Pages:** one call per page, in order. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats.
+4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats.
 5. While waiting, show a full-screen loader with rotating lines.
 
 **Fresh start.** After all pages render **and the story is saved**, open the reader and reset both the hero and story flows to blank. If a page or the save fails, keep everything.
 
-Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78.
+Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78, or 2528 px at 0.9 with **Print quality** (off by default; the previous-page reference stays at 1280 px).
 
 ## 6. Safety
 
@@ -103,8 +103,8 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 ## 7. Watermark, export and import
 
 - **Watermark:** "KomaGen" at the bottom centre; font size 2.2% of the shorter side (at least 10 px), white at 55% with a black edge at 30%. Added to reader pages, PNG and PDF exports and the hero download. Saved originals are not changed.
-- **PDF export:** A4 portrait, one page per image, centred and fitted. Properties: the title, and keywords `komagen:wm`, plus `komagen:rtl` for right-to-left.
-- **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. Do not evaluate code from the file.
+- **PDF export:** a 6 × 9 in portrait book page (432 × 648 pt) per image, fitted and centred in a 5.5 × 8.25 in art box. Properties: the title, and keywords `komagen:wm komagen:book`, plus `komagen:rtl` for right-to-left.
+- **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. With `komagen:book`, render only the art box, so no second margin appears; its longer side is 1280 px, or 2528 px with Print quality, never above what the PDF holds. Do not evaluate code from the file.
 
 ## 8. Saved data
 
@@ -114,7 +114,7 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 | same | `stories` | `[{title, isRTL, pages[], pageLayouts[], imported?, watermarked?}]` |
 | IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
-| `localStorage` | `komagen_keep_realistic`, `komagen_reader_controls` | Preferences |
+| `localStorage` | `komagen_keep_realistic`, `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
 
@@ -383,6 +383,34 @@ Required JSON schema:
 From `src/features/comic.js`.
 
 ```js
+// The shapes of request to try, best first. The last one is the plain request, with no page settings.
+function pageConfigs(print) {
+  const plain = { responseModalities: ['TEXT', 'IMAGE'] };
+  const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
+  return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
+}
+
+// Steps down to a simpler request when Google calls this one invalid (HTTP 400), and drops
+// the refused ones from `configs` so later pages start with what worked.
+async function requestPage(parts, configs, label) {
+  for (let i = 0; ; i++) {
+    let badKey = false;
+    const onKey = () => { badKey = true; };
+    window.addEventListener(KEY_EVENT, onKey);
+    try {
+      const res = await callGemini(state.imageModel, { contents: [{ parts }], generationConfig: configs[i] }, label);
+      configs.splice(0, i);
+      return res;
+    } catch (e) {
+      // A rejected key is also a 400; a simpler request would not help it.
+      if (e.message !== 'HTTP 400' || badKey || i === configs.length - 1) throw e;
+      addLog('warn', 'Comic', `${label}: the request was refused, trying again with fewer page settings.`);
+    } finally {
+      window.removeEventListener(KEY_EVENT, onKey);
+    }
+  }
+}
+
 export async function renderComicPages() {
   const storyReady = ensureDraftPages() && hasStoryDraft();
   if (!hasHeroBase() || !storyReady) {
@@ -402,6 +430,8 @@ export async function renderComicPages() {
     const pageLayouts = [];
     const usedLayouts = new Set();
     let prevImg = null;
+    const print = isPrintQuality();
+    const configs = pageConfigs(print);
     const totalPages = (script.pages || []).length;
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
@@ -419,18 +449,82 @@ export async function renderComicPages() {
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
-      const imgRes = await callGemini(state.imageModel, {
-        contents: [{ parts }],
-        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-      }, `Page ${p.page_number}`);
+      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
       const rawImgData = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-      const imgData = await compressDataUrl(rawImgData, 1280, 0.78);
-      prevImg = imgData;
+      const imgData = await fitToPage(rawImgData, print ? { longSide: PRINT_SIDE, quality: 0.9 } : { longSide: STANDARD_SIDE, quality: 0.78 });
+      // A print page is too big to send back as the continuity reference.
+      prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
     }
+```
+
+### Page shape and print quality
+From `src/features/pageFormat.js`.
+
+```js
+// One page shape for the whole app: 2:3 portrait, printed as a 6 × 9 in book page.
+export const PAGE_ASPECT = '2:3';
+export const PAGE_RATIO = 2 / 3;
+
+/** Longest side of a stored page, in pixels. PRINT gives about 300 dpi at 8.25 in tall. */
+export const STANDARD_SIDE = 1280;
+export const PRINT_SIDE = 2528;
+
+/** PDF page in points (72 per inch): 6 × 9 in, with the art in a centred 5.5 × 8.25 in box. */
+export const BOOK = {
+  width: 432,
+  height: 648,
+  art: { x: 18, y: 27, width: 396, height: 594 },
+};
+/** PDF keyword marking this layout, so an import can remove the margin again. */
+export const BOOK_KEYWORD = 'komagen:book';
+
+const PRINT_KEY = 'komagen_print_quality';
+
+export function isPrintQuality() {
+  try { return localStorage.getItem(PRINT_KEY) === 'true'; } catch { return false; }
+}
+
+export function setPrintQuality(on) {
+  try { localStorage.setItem(PRINT_KEY, String(Boolean(on))); } catch { /* optional preference */ }
+}
+
+/**
+ * Returns the picture as a 2:3 portrait page without cropping it: other shapes sit on white.
+ * Differences under 2% are stretched away. Never enlarges beyond the source.
+ */
+export function fitToPage(dataUrl, { longSide = STANDARD_SIDE, quality = 0.78 } = {}) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const natural = Math.max(img.height, img.width / PAGE_RATIO);
+      const height = Math.max(3, Math.round(Math.min(longSide, natural)));
+      const width = Math.round(height * PAGE_RATIO);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      const ratio = img.width / img.height;
+      if (Math.abs(ratio - PAGE_RATIO) / PAGE_RATIO < 0.02) {
+        ctx.drawImage(img, 0, 0, width, height);
+      } else {
+        const scale = Math.min(width / img.width, height / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (width - w) / 2, (height - h) / 2, w, h);
+      }
+      const webp = canvas.toDataURL('image/webp', quality);
+      resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 ```
 
 <!-- appendix:end -->
