@@ -2,7 +2,7 @@ import { watermark } from './watermark.js';
 import { requestUploadConsent } from './uiEvents.js';
 import { hasValidHeroName, updateComicGate } from './gates.js';
 import { onHeroNameInput, sanitizeHeroName, showSafetyBanner } from './safety.js';
-import { state } from './state.js';
+import { defaultHeroTraits, state, untouchedHeroTraits } from './state.js';
 import { confirmAction } from './settings.js';
 import { compressDataUrl, persistHero } from './storage.js';
 import { addLog } from './console.js';
@@ -109,6 +109,7 @@ export function renderHero() {
   const hasOrig = Boolean(state.hero?.originalImage);
   if (convBtn) convBtn.disabled = !hasOrig;
   if (remBtn) remBtn.classList.toggle('hidden', !hasOrig);
+  document.getElementById('undoEditBtn')?.classList.toggle('hidden', !state.heroHistory.length);
 
   updateAvatarStageLayout();
   updateComicGate();
@@ -283,24 +284,41 @@ export const OUTFIT_LABELS = {
   cloak: 'wanderer cloak'
 };
 
-export function buildPresetPromptSummary() {
-  const parts = [];
+/** The presets picked since the last successful generation, as words. */
+export function pickedChanges() {
   const t = state.heroTraits || {};
   const touched = state.heroTraitsTouched || {};
-  if (touched.hairStyle || touched.hairColor) {
-    const colorName = HAIR_COLOR_LABELS[t.hairColor] || '';
-    const styleName = HAIR_STYLE_LABELS[t.hairStyle] || 'hair';
-    parts.push(colorName ? `${colorName} ${styleName}` : styleName);
+  const picked = {};
+  if (touched.hairStyle) picked.hairStyle = HAIR_STYLE_LABELS[t.hairStyle];
+  if (touched.hairColor) picked.hairColor = HAIR_COLOR_LABELS[t.hairColor];
+  if (touched.skinColor) picked.skin = SKIN_COLOR_LABELS[t.skinColor];
+  if (touched.outfit) picked.outfit = OUTFIT_LABELS[t.outfit];
+  return picked;
+}
+
+export function buildPresetPromptSummary() {
+  const p = pickedChanges();
+  return [
+    p.hairStyle && `hairstyle: ${p.hairStyle}`,
+    p.hairColor && `hair colour: ${p.hairColor}`,
+    p.skin && `skin: ${p.skin}`,
+    p.outfit && `outfit: ${p.outfit}`,
+  ].filter(Boolean).join(', ');
+}
+
+/** Forgets the picks and typed tweak, so they are not sent again with a later edit. */
+export function resetHeroPicks() {
+  state.heroTraitsTouched = untouchedHeroTraits();
+  state.heroCustomExtra = '';
+  const box = document.getElementById('heroEditPrompt');
+  if (box) { box.value = ''; delete box.dataset.lastPreset; }
+  for (const id of ['custHairStyle', 'custOutfit']) {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
   }
-  if (touched.skinColor) {
-    const skinName = SKIN_COLOR_LABELS[t.skinColor] || '';
-    if (skinName) parts.push(skinName);
+  for (const id of ['hairColorSwatches', 'skinColorSwatches']) {
+    document.getElementById(id)?.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
   }
-  if (touched.outfit) {
-    const outfitName = OUTFIT_LABELS[t.outfit] || '';
-    if (outfitName) parts.push(`wearing a ${outfitName}`);
-  }
-  return parts.join(', ');
 }
 
 export function syncPresetIntoPromptBox() {
@@ -329,16 +347,18 @@ export function onHeroEditPromptInput() {
 }
 
 export function updateHeroTrait(key, val, btnEl) {
-  state.heroTraits[key] = val;
+  // An empty value is the "Keep current" option.
+  state.heroTraits[key] = val || defaultHeroTraits()[key];
   if (!state.heroTraitsTouched) state.heroTraitsTouched = {};
-  state.heroTraitsTouched[key] = true;
+  state.heroTraitsTouched[key] = Boolean(val);
   if (btnEl && btnEl.parentElement) {
     btnEl.parentElement.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
     btnEl.classList.add('active');
   }
   // Always populate/update the prompt box with the combined preset + custom text
   syncPresetIntoPromptBox();
-  if (state.heroHasGenerated) {
+  // Without a key the drawn preview stands in for a picture; with one, the real picture stays.
+  if (state.heroHasGenerated && !state.apiKey) {
     state.hero.isSvgPreview = true;
     renderHero();
   }

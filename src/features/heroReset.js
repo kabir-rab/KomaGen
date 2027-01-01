@@ -1,6 +1,6 @@
-import { renderHero, setHeroStep } from './avatar.js';
+import { renderHero, resetHeroPicks, setHeroStep } from './avatar.js';
 import { UPLOAD_PROMPT } from './hero.js';
-import { defaultHeroTraits, state, untouchedHeroTraits } from './state.js';
+import { defaultHeroTraits, state } from './state.js';
 import { persistHero } from './storage.js';
 import { RESET_EVENT } from './uiEvents.js';
 
@@ -11,19 +11,17 @@ export async function clearHero() {
   state.hero = null;
   state.heroHistory = [];
   state.heroTraits = defaultHeroTraits();
-  state.heroTraitsTouched = untouchedHeroTraits();
-  state.heroCustomExtra = '';
   state.heroHasGenerated = false;
   state.heroCreationMode = 'text';
   state.heroStep = 1;
   state.keepRealistic = true;
   try { localStorage.removeItem('komagen_keep_realistic_v2'); } catch { /* optional preference */ }
 
-  for (const id of ['heroName', 'heroDesc', 'heroEditPrompt', 'heroUploadInput']) {
+  for (const id of ['heroName', 'heroDesc', 'heroUploadInput']) {
     const el = byId(id);
     if (el) el.value = '';
   }
-  delete byId('heroEditPrompt')?.dataset.lastPreset;
+  resetHeroPicks();
   for (const id of ['heroNameStatus', 'heroNameHint', 'persistentHeroName', 'heroModeBadge', 'heroSummaryName', 'heroSummaryDesc']) {
     byId(id)?.replaceChildren();
   }
@@ -36,14 +34,6 @@ export async function clearHero() {
   }
   byId('lightboxModal')?.classList.add('hidden');
   byId('heroSvgPreview')?.replaceChildren();
-
-  for (const [id, value] of [['custHairStyle', state.heroTraits.hairStyle], ['custOutfit', state.heroTraits.outfit]]) {
-    const el = byId(id);
-    if (el) el.value = value;
-  }
-  for (const id of ['hairColorSwatches', 'skinColorSwatches']) {
-    byId(id)?.querySelectorAll('.swatch-btn').forEach((btn, i) => btn.classList.toggle('active', i === 0));
-  }
 
   setHeroStep(1);
   renderHero();
