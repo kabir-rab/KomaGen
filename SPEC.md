@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.35.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.36.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -86,7 +86,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change.
 3. **Storyline:** JSON with title, synopsis, characters and pages of panels. If pages are missing, build placeholders from the summary.
-4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats.
+4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
 5. While waiting, show a full-screen loader with rotating lines.
 
 **Fresh start.** After all pages render **and the story is saved**, open the reader and reset both the hero and story flows to blank. If a page or the save fails, keep everything.
@@ -114,7 +114,7 @@ Every new comic has a title page before page 1.
 
 ## 7. Watermark, export and import
 
-- **Marks:** bottom right, a translucent dark rounded pill with the unchanged app icon and "KomaGen" in white. Story pages also carry the story title bottom left in a fainter pill (13 px on a 600 px page, ellipsis if long). Both inset about 2% and scale with the page. Title pages and the hero download carry only the logo pill. Added to reader pages and exports; saved originals are not changed, and imports already marked are left alone.
+- **Marks:** bottom right, a translucent dark rounded pill with the unchanged app icon and "KomaGen" in white. Story pages also carry the story title bottom left in a fainter pill (13 px on a 600 px page, ellipsis if long). Story pages also carry the page number, from 1, bottom centre. All inset about 2% and scale with the page. Title pages and the hero download carry only the logo pill. Added to reader pages and exports; saved originals are not changed, and imports already marked are left alone.
 - **PDF export:** a 6 × 9 in portrait book page (432 × 648 pt) per image, fitted and centred in a 5.5 × 8.25 in art box. Properties: the title, and keywords `komagen:wm komagen:book`, plus `komagen:rtl` for right-to-left. A title page is page 1, adding `komagen:cover`.
 - **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. With `komagen:book`, render only the art box, so no second margin appears; its longer side is 1280 px, or 2528 px with Print quality, never above what the PDF holds. Do not evaluate code from the file.
 
@@ -470,10 +470,9 @@ export async function renderComicPages() {
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
-      const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
       const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);

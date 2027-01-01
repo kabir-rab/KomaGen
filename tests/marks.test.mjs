@@ -15,7 +15,7 @@ const picture = (page, width = 600, height = 800) => page.evaluate(([w, h]) => {
   return canvas.toDataURL('image/png');
 }, [width, height]);
 
-/** The box around everything that is no longer red, for each half of the picture. */
+/** The box around everything that is no longer red: left, right and the middle 40px. */
 const marks = (page, src) => page.evaluate(async (url) => {
   const img = new Image();
   img.src = url;
@@ -27,12 +27,12 @@ const marks = (page, src) => page.evaluate(async (url) => {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0);
   const { data } = ctx.getImageData(0, 0, width, height);
-  const boxes = { left: null, right: null };
+  const boxes = { left: null, centre: null, right: null };
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
       if (Math.abs(data[i] - 208) < 25 && data[i + 1] < 25 && data[i + 2] < 25) continue;
-      const side = x < width / 2 ? 'left' : 'right';
+      const side = Math.abs(x - width / 2) <= 20 ? 'centre' : x < width / 2 ? 'left' : 'right';
       const box = (boxes[side] ||= { x0: x, x1: x, y0: y, y1: y });
       box.x0 = Math.min(box.x0, x);
       box.x1 = Math.max(box.x1, x);
@@ -83,7 +83,13 @@ const inCorner = (box, side) => {
   else assert.ok(Math.abs(box.x1 - 587) <= 2, JSON.stringify(box));
 };
 
-test('story pages carry the logo and title; imported marked pages are left alone', async () => {
+const inMiddle = (box) => {
+  assert.ok(box, 'no page number bottom centre');
+  assert.ok(box.y0 > 740 && box.y1 < 786, `not just above the bottom edge: ${JSON.stringify(box)}`);
+  assert.ok(Math.abs(box.x0 + box.x1 - 599) <= 2 && box.x1 - box.x0 < 40, `not a small centred pill: ${JSON.stringify(box)}`);
+};
+
+test('story pages carry the logo, title and page number; imported marked pages are left alone', async () => {
   const app = await openApp();
   const { page } = app;
   try {
@@ -101,26 +107,27 @@ test('story pages carry the logo and title; imported marked pages are left alone
     const first = await marks(page, short);
     inCorner(first.left, 'left');
     inCorner(first.right, 'right');
+    inMiddle(first.centre);
     assert.ok(first.left.x1 < 200, 'a short title gets a short pill');
 
-    // Same picture, another title: not served from the cache, and cut short before the logo pill.
+    // Same picture, another title: not served from the cache, and cut short before the page number.
     const cut = await read(page, long, red);
     sample('long.jpg', cut);
     assert.notEqual(cut, short);
-    // Plain red between the title pill and the logo pill.
+    // Plain red between the title pill and the number pill.
     const gap = await page.evaluate(async (url) => {
       const img = new Image();
       img.src = url;
       await img.decode();
       const ctx = Object.assign(document.createElement('canvas'), { width: 600, height: 800 }).getContext('2d');
       ctx.drawImage(img, 0, 0);
-      for (let x = 440; x < 500; x++) {
+      for (let x = 260; x < 290; x++) {
         const { data } = ctx.getImageData(x, 755, 1, 30);
         if (data.every((v, i) => i % 4 !== 1 || v < 25)) return x;
       }
       return 0;
     }, cut);
-    assert.ok(gap, 'the title runs into the logo pill');
+    assert.ok(gap, 'the title runs into the page number');
 
     assert.equal(await read(page, 'Marked Import'), red);
     assert.deepEqual(app.errors, []);
@@ -154,6 +161,7 @@ test('the hero download carries only the logo pill, with text alone if the logo 
     const plain = await download();
     const without = await marks(page, plain);
     assert.equal(without.left, null);
+    assert.equal(without.centre, null, 'no page number on a hero card');
     inCorner(without.right, 'right');
 
     cpSync(join(DIST, icon), join(dir, icon));
@@ -161,6 +169,7 @@ test('the hero download carries only the logo pill, with text alone if the logo 
     sample('hero.png', full);
     const withLogo = await marks(page, full);
     assert.equal(withLogo.left, null, 'no title on a hero card');
+    assert.equal(withLogo.centre, null);
     inCorner(withLogo.right, 'right');
     assert.ok(withLogo.right.x0 < without.right.x0 - 15, 'the logo makes the pill wider');
     assert.deepEqual(app.errors, []);
