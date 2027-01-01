@@ -1,8 +1,17 @@
-# About KomaGen
+<p align="center"><img src="public/icons/icon-192x192.png" alt="KomaGen" width="128"></p>
+
+<p align="center">
+  <a href="https://github.com/kabir-rab/KomaGen/actions/workflows/deploy.yml"><img alt="Tests and deploy" src="https://img.shields.io/github/actions/workflow/status/kabir-rab/KomaGen/deploy.yml?branch=main&label=tests%20and%20deploy"></a>
+  <a href="https://kabir-rab.github.io/KomaGen/"><img alt="Version" src="https://img.shields.io/github/package-json/v/kabir-rab/KomaGen?label=version"></a>
+</p>
+
+# KomaGen
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Status:** beta. Expect some rough edges.
+**Version 1.0.0-beta.29.** Beta: expect some rough edges.
+
+**[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
 ## What it’s for
 Making short personal comics without needing to draw: for fun, storyboarding ideas or trying out characters.
@@ -11,10 +20,22 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 - Create a hero from a description or a picture, in five guided steps
 - Plan a story, edit its storyline and panels, then render the pages
 - Choose genre, art style, page count and right-to-left reading
+- Keep realistic features: keep your face, build, beard and hair from a photo
 - Keep stories in a library and read them with zoom and full screen
+- Share comics as PDF files, and import ones others send you
+- A small KomaGen watermark on comic pages and exports
 - Export to PDF or PNG
 - Install it like an app on Android, iPhone, iPad and desktop
 - Read saved stories offline (creating needs the internet)
+
+## Install it
+- **Android, Chrome or Edge:** tap **Get app** at the top.
+- **iPhone and iPad:** open the site in Safari, tap **Share**, then **Add to Home Screen**.
+
+## Updates
+KomaGen checks for a new version when it opens. If you are in the middle of something, it shows **Update ready** and waits for you. You can also check from the settings cog, under **About**.
+
+If you used a version before beta.28, close every KomaGen tab or the installed app once, then open it again.
 
 ## How to use it
 
@@ -35,6 +56,8 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 
 ### 6. Read and export
 <img src="public/guide/6-reader.jpg" alt="Read and export" width="260">
+
+**After a comic is saved,** the hero and story start again from blank. To keep your hero's picture, use **Download / Save** on the last hero step first.
 
 ## Getting your own API key
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.
@@ -59,6 +82,11 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 - AI output can be wrong, biased or unexpected. Check it before sharing, and say it was AI-made.
 - Don’t copy other people’s characters or artwork. Check that you have the right to use what you upload and publish.
 - The safety filters in this app and Google’s are not perfect.
+
+## More
+- [Developer guide](README_DEVELOPER.md): run, test and publish
+- [Specification](SPEC.md): everything the app does
+- [Road map](ROADMAP.md): ideas for later
 
 ## Licence
 KomaGen is released under the [MIT Licence](LICENSE). It comes with no warranty. The licence covers the app’s code, not Google’s services. KomaGen is not affiliated with or endorsed by Google.

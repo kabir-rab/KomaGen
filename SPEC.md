@@ -1,0 +1,436 @@
+# KomaGen: specification
+
+**Version 1.0.0-beta.29.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+
+## 1. Product
+
+A browser app that turns a hero and a story idea into a short manga, using Google's Gemini API with **the user's own key**. Installable, usable on phones first, and free of any server of its own.
+
+Flow: add a key → make a hero → write a story → render pages → read, export and share.
+
+## 2. Technology
+
+- React 18 and Vite 6, Tailwind CSS 3, `vite-plugin-pwa` (Workbox `generateSW`).
+- `jspdf` (export), `pdfjs-dist` legacy build loaded only on import, `lucide` icons.
+- Static hosting under a sub-path (GitHub Pages), so `base: './'` and all asset URLs are relative.
+- React draws the markup once; plain modules change it by element id. A rebuild may use React state throughout, provided behaviour is the same.
+
+## 3. Look
+
+Dark only. Background `#0A0A0C`, cards `#141418`, borders white at 10%, accent `#7C5CFC` (hover `#6B48F5`), pale accent text `#c4b5fd`. Errors rose, warnings amber, success emerald. Fonts Inter and Noto Sans JP. Rounded corners (12 to 24 px). Buttons and inputs large enough to tap.
+
+## 4. Screens
+
+### Always present
+- **Header:** icon and name "KomaGen" (no version), **Get app** (when it applies), **How it works** (i), **Settings** (cog) with a red count of unread errors.
+- **Bottom navigation:** Hero, Create, Library, Read.
+- **Banners:** storage nearly full, content filtered, rate limited (60-second countdown), update ready. Each can be dismissed or acted on.
+
+### Loading screen
+Shown at launch: icon and "Checking for updates…". Closes at once when offline or when there is no update, and after 3 seconds at most.
+
+### Key lock screen
+Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again.
+
+### Install arrow
+After the loading screen, if the app is not installed and can be, an arrow points to the visible **Get app** button with "Install KomaGen" and **Skip**. It never blocks use, hides while a dialog or menu is open, and never returns after Skip, Get app or installing.
+
+### Hero, five steps
+A preview stage sits above. A restart button asks, then clears the hero.
+
+1. **Name.** Empty field. Live safety status ("Safe name" or "Flagged"); nothing shown when empty. **Next** or Enter; an empty name says "Please enter a character name". Trim, remove `<>`, at most 32 characters.
+2. **Creation mode.** **Text to Character** or **Upload Image**.
+3. **Text:** description box (empty, with an example placeholder) and **Generate**. **Photo:** drop zone or tap, upload status line, **Keep realistic features** switch (off by default), clear-photo button, **Generate**.
+4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**.
+5. **Finalise.** **Download / Save** (watermarked PNG), **Tweak More**, **Start Story**, **Start Over**.
+
+Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name. With a photo, the stage shows original and result side by side, then shrinks the original to a corner badge. Tapping a picture opens it full screen with zoom. A failed generation stays on the step and opens the console.
+
+**Upload warning.** Before the file picker, and after a drag and drop: only pictures of people who consented; **no images of children**; nothing explicit, violent, hateful, private or ID documents; the picture is sent to Google. **Cancel** or **I agree, continue**.
+
+### Create (Story Studio), three tabs
+A reset button asks, then clears the story.
+1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
+2. **Storyline:** editable title and summary, **Re-draft**, **Review Scenes**. Needs a draft.
+3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). **Confirm & Generate Comic Pages** is enabled only with a hero picture and a draft; otherwise say what is missing.
+
+### Library
+Storage used against quota with a bar (warn at 82%), **Import a PDF comic**, then stories newest first: title, page count, LTR or RTL, **PDF**, delete (asks first). Tap to open. Empty state: "No saved stories yet."
+
+### Read
+Without a story: "No story selected" and **Load from library**. With one: a cover slide, a slide per page, and an end slide (**Read Again**, **Back to Library**).
+- Top bar: title, page label (Cover, Page n / N, End), reading direction, show or hide arrow buttons (remembered), full screen (with a fixed-position fallback), download.
+- Bottom: previous and next, a scrubber with a preview bubble, hint, zoom level (tap to reset).
+- Gestures: swipe to turn (threshold the smaller of 72 px or 16% of width, with resistance at both ends), pinch 100% to 400%, drag to pan when zoomed, tap the outer 15% to turn, tap the middle to hide the bars. Double tap toggles zoom.
+- Keys: arrows and Space turn pages, F full screen, Escape leaves full screen.
+- Each comic opens with its own direction. Right-to-left swaps next and previous between pages.
+- Opening or creating a story starts at the cover.
+
+### Download dialog
+**Full comic (PDF)**, **Current page (PNG)**, **All pages separately**.
+
+### Settings menu
+API key and models, Console (with unread error count), Safety and privacy, Your images and data, About.
+- **Models:** key, text model and image model; blank model fields fall back to the defaults.
+- **Console:** newest 100 entries, filter by level, copy, clear. The API key is replaced with `[key]`.
+- **About:** version with a Beta label, release date, **Check for updates**, what the app does, licence.
+
+### How it works
+Six steps, each a screenshot, title and one instruction, with Back and Next: add key, name hero, create hero, write story, library, read and share.
+
+## 5. Generation
+
+All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-api-key` header, never in the address. HTTP 429 or `RESOURCE_EXHAUSTED` shows the rate banner. 401, 403 or `API_KEY_INVALID` locks the app. Image calls ask for `responseModalities: ['TEXT', 'IMAGE']`; the storyline call asks for `application/json`.
+
+1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
+2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change.
+3. **Storyline:** JSON with title, synopsis, characters and pages of panels. If pages are missing, build placeholders from the summary.
+4. **Pages:** one call per page, in order. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats.
+5. While waiting, show a full-screen loader with rotating lines.
+
+**Fresh start.** After all pages render **and the story is saved**, open the reader and reset both the hero and story flows to blank. If a page or the save fails, keep everything.
+
+Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78.
+
+## 6. Safety
+
+- Scan names, prompts, titles and scripts for bad language, sexual content and gore in several languages (English, Spanish, French, German, Japanese, Korean, Italian, Portuguese, Arabic transliteration). Normalise look-alike characters (`@`→a, `3`→e, `1`→i, `0`→o, `$`→s) and punctuation, and match whole words, or longer words with separators removed. The word lists are in `src/features/safety.js`; a rebuild needs its own equivalent.
+- A flagged name is blocked or replaced with a safe one (Kira, Sora, Ren, Hana, Aoi, Kai). Flagged words in prompts become `[filtered]` with a banner.
+- Every generation prompt also carries the text or image safety guard.
+- The **Safety and privacy** screen covers consent, no images of children, identifying details, responsible use and shared devices.
+- Escape all AI-written and user-written text before inserting it as HTML.
+
+## 7. Watermark, export and import
+
+- **Watermark:** "KomaGen" at the bottom centre; font size 2.2% of the shorter side (at least 10 px), white at 55% with a black edge at 30%. Added to reader pages, PNG and PDF exports and the hero download. Saved originals are not changed.
+- **PDF export:** A4 portrait, one page per image, centred and fitted. Properties: the title, and keywords `komagen:wm`, plus `komagen:rtl` for right-to-left.
+- **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. Do not evaluate code from the file.
+
+## 8. Saved data
+
+| Where | Key | Holds |
+|---|---|---|
+| IndexedDB `komagen_db_v6` / `store` | `hero` | `{name, description, image, originalImage, sourceLabel, keepRealistic}`; `null` means cleared |
+| same | `stories` | `[{title, isRTL, pages[], pageLayouts[], imported?, watermarked?}]` |
+| IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
+| `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
+| `localStorage` | `komagen_keep_realistic`, `komagen_reader_controls` | Preferences |
+| `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
+| `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
+
+Older versions kept `komagen_api_key` and `komagen_hero` in `localStorage`: move them across once, then delete them. Never let an old copy bring back a cleared hero.
+
+## 9. Installing, offline and updates
+
+- Manifest: name "KomaGen — AI Manga Studio", short name "KomaGen", standalone, colours `#0A0A0C`, relative `start_url` and `scope`, icons 72 to 512 px and a 512 px maskable icon. The apple touch icon is 180 px.
+- **Get app:** use the browser's install prompt where offered. On iPhone and iPad (including iPadOS reporting itself as a Mac) show the Share → Add to Home Screen steps; Android without a prompt shows menu steps; Safari on Mac shows Add to Dock. Hidden in the installed app.
+- Precache every built file (up to 5 MB each), so the app opens offline. Generating needs the internet.
+- **Updates:** check at launch, on reconnecting, on returning to the app and hourly. Download automatically. Apply only when nothing is in progress: no loader, dialog, import or export; no draft; hero at step 1; no unsaved typing; not reading. Otherwise show **Update ready** with **Reload**.
+
+## 10. Security
+
+Build-time Content Security Policy: `default-src 'self'`; scripts `'self' 'unsafe-inline'`; styles `'self' 'unsafe-inline'` and Google Fonts; images `'self' data: blob:`; connections only to itself and `generativelanguage.googleapis.com`; no objects; `base-uri 'self'`. No analytics. Only the key is encrypted, and the app says so.
+
+## 11. Acceptance checks
+
+- A rejected key keeps the app locked; an accepted one survives reload and is not readable in `localStorage`.
+- After a saved comic, both flows are blank, also after reload. After a failure, nothing is lost.
+- A cleared hero or removed photo never returns.
+- An update never reloads over unfinished work, and applies when asked.
+- An exported PDF imports with its title and direction, without a second watermark.
+- The install button and arrow do not show in the installed app.
+
+## Appendix: data and prompts
+
+<!-- appendix:start -->
+
+### Models, art styles and genres
+From `src/features/config.js`.
+
+```js
+export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+export const DEFAULT_TEXT_MODEL = 'gemini-3.8-flash';
+
+export const DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-3';
+
+export const ART_STYLES = [
+  { id: 'shonen', label: 'Modern Shonen — Vibrant', prompt: 'Modern shonen anime manga style, crisp bold ink linework, vibrant cel-shading, dynamic speed lines, high contrast lighting.' },
+  { id: 'mono_manga', label: 'B&W Manga — Classic Ink', prompt: 'Pure black and white Japanese manga illustration, traditional dip-pen ink linework, halftone screentones, crisp hatching, zero color.' },
+  { id: 'retro_90s', label: '90s Retro Anime — Nostalgic', prompt: '1990s retro cel anime aesthetic, subtle film grain, muted warm pastel color palette, classic hand-painted background look.' },
+  { id: 'seinen', label: 'Seinen / Dark — Gritty', prompt: 'Seinen dark fantasy manga art style, detailed cross-hatching, heavy dramatic shadows, realistic anime proportions.' },
+  { id: 'chibi', label: 'Chibi / Cozy — Soft', prompt: 'Chibi slice-of-life anime style, rounded cute proportions, soft warm watercolor tones, clean rounded outlines.' }
+];
+
+export const GENRES = [
+  { id: 'action', label: 'Action', directive: 'Diagonal irregular panels, tight close-ups, motion blurs, high contrast rim lighting, energetic short dialogue.' },
+  { id: 'adventure', label: 'Adventure', directive: 'Wide establishing shots, open panel gutters, atmospheric horizon views, sense of wonder and momentum.' },
+  { id: 'dramatic', label: 'Dramatic', directive: 'Tall vertical panels, heavy pauses, expressive eye close-ups, chiaroscuro shadows, high emotional tension.' },
+  { id: 'sad', label: 'Sad', directive: 'Minimal dialogue, generous negative space, lingering silent shots, desaturated tones, rain motifs.' },
+  { id: 'comedy', label: 'Comedy', directive: 'Snappy balanced 4-panel pacing, exaggerated reaction faces, bright flat lighting, playful comedic timing.' }
+];
+```
+
+### Page layouts and how one is picked
+From `src/features/comic.js`.
+
+```js
+export const PAGE_LAYOUT_ARCHETYPES = [
+  { id: 'splash_opener', label: 'Full-Bleed Splash Opener', grid: '1 giant hero establishing panel + 1 narrow bottom caption strip', gutters: 'thin edge bleed' },
+  { id: 'action_diagonals', label: 'Shattered Action Diagonals', grid: 'tilted action panels + tight impact close-up + speed-line wedge', gutters: 'jagged/angled' },
+  { id: 'four_koma_grid', label: '4-Panel Rhythm Grid', grid: '2x2 balanced beats with escalating punchline framing', gutters: 'even crisp white' },
+  { id: 'vertical_tension', label: 'Tall Dramatic Cascade', grid: 'stacked vertical strips + narrow reaction slit + shadow reveal', gutters: 'tall breathing gaps' },
+  { id: 'asymmetric_split', label: 'Asymmetric L-Split', grid: '1 tall side panel (40%) paired with 3 stacked horizontal beats (60%)', gutters: 'varied asymmetric' },
+  { id: 'silent_panoramic', label: 'Widescreen Cinema Strip', grid: '2 ultra-wide letterbox panels + 1 inset detail box', gutters: 'wide moody black/white' }
+];
+
+export function pickDynamicPageLayout(pageObj, pageIndex, totalPages, genreId, usedIds) {
+  const panels = Array.isArray(pageObj?.panels) ? pageObj.panels : [];
+  const textBlob = `${pageObj?.layout || ''} ${panels.map(p => `${p.camera || ''} ${p.action || ''} ${p.dialogue || ''}`).join(' ')}`.toLowerCase();
+
+  let preferred = null;
+  if (pageIndex === 0 && (textBlob.includes('establish') || textBlob.includes('wide') || textBlob.includes('horizon') || textBlob.includes('arrive'))) {
+    preferred = 'splash_opener';
+  } else if (genreId === 'comedy' && panels.length >= 3) {
+    preferred = 'four_koma_grid';
+  } else if (genreId === 'sad' || textBlob.includes('silent') || textBlob.includes('quiet') || textBlob.includes('rain')) {
+    preferred = 'silent_panoramic';
+  } else if (textBlob.includes('fight') || textBlob.includes('chase') || textBlob.includes('blast') || textBlob.includes('dash') || genreId === 'action') {
+    preferred = 'action_diagonals';
+  } else if (textBlob.includes('shock') || textBlob.includes('reveal') || textBlob.includes('stare') || genreId === 'dramatic') {
+    preferred = 'vertical_tension';
+  } else {
+    preferred = 'asymmetric_split';
+  }
+
+  let chosen = PAGE_LAYOUT_ARCHETYPES.find(a => a.id === preferred && !usedIds.has(a.id));
+  if (!chosen) {
+    chosen = PAGE_LAYOUT_ARCHETYPES.find(a => !usedIds.has(a.id));
+  }
+  if (!chosen) {
+    chosen = PAGE_LAYOUT_ARCHETYPES[(pageIndex + totalPages) % PAGE_LAYOUT_ARCHETYPES.length];
+  }
+  usedIds.add(chosen.id);
+  return chosen;
+}
+```
+
+### Safety guards added to prompts
+From `src/features/safety.js`.
+
+```js
+export const IMAGE_SAFETY_GUARD = 'STRICT SAFETY RULES: Completely NO blood, NO gore, NO wounds, NO viscera, NO nudity, NO sexual or explicit content, and NO offensive symbols. Keep all characters fully clothed in age-appropriate anime/manga attire.';
+export const TEXT_SAFETY_GUARD = 'STRICT SAFETY RULES: Family-friendly/teen-safe manga only. Remove all profanity, slurs, adult/explicit language, and any sexual or romantic-explicit scenes across all languages. Keep action non-graphic with zero blood or gore.';
+```
+
+### Likeness prompts
+From `src/features/likeness.js`.
+
+```js
+// Prompts for “Keep realistic features” (written for Nano Banana image models).
+// The art style is limited to rendering, because words like “anime” alone pull faces towards generic eyes and jawlines.
+const LOCK = [
+  'Do NOT stylize, reshape, beautify or idealize the facial features. Keep realistic proportions.',
+  'Match the real person exactly: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose width and length; lip shape and mouth width; ears.',
+  'Keep their skin tone, apparent age, wrinkles, moles, scars and other marks, and glasses if worn.',
+  'Keep facial hair exactly as it is (style, length, density, colour and edges). Never add or remove a beard, moustache or stubble.',
+  'Keep the same hairstyle, hairline, parting, length, texture and colour.',
+  'Keep the same body shape, build, weight, shoulder width and height proportions. Do not slim, enlarge or add muscle.',
+  'No enlarged anime eyes, no pointed chin, no tiny nose.',
+].join(' ');
+
+const renderStyle = (style) =>
+  `Art style (${style}) applies ONLY to linework, shading, colour and background, never to anatomy or facial features.`;
+
+export const realisticPhotoPrompt = (style, guard) =>
+  `The attached photo shows a real person. Redraw this exact person as an illustrated comic character: front-facing, head to waist (full body only if the photo shows it), plain light grey background. They must be instantly recognisable to someone who knows them. ${LOCK} Where something is not visible in the photo, keep it consistent with what is. ${renderStyle(style)} ${guard}`;
+
+export const realisticEditPrompt = (style, edit, guard) =>
+  `Edit the first image (the character). The second image, if present, is the real photo and is the authority on likeness. Change ONLY this: "${edit}". Everything not named in that change stays identical, including pose, framing and background. ${LOCK} ${renderStyle(style)} ${guard}`;
+
+export const realisticPageRule = (style) =>
+  `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build. Keep them identical in every panel, angle and expression. ${LOCK} ${renderStyle(style)}`;
+```
+
+### Hero, edit and storyline requests
+From `src/features/generate.js`.
+
+```js
+export async function generateHero(mode) {
+  const isPhoto = mode === 'photo';
+  const isEdit = mode === 'edit';
+  const btn = isPhoto ? document.getElementById('convertPhotoBtn')
+    : isEdit ? document.getElementById('applyEditBtn')
+    : document.getElementById('genHeroBtn');
+  const origText = btn.textContent;
+  btn.textContent = isPhoto ? 'Converting...' : isEdit ? 'Applying...' : 'Generating...';
+  btn.disabled = true;
+  showLoaderOverlay(isPhoto ? 'Converting Photo to Hero' : isEdit ? 'Customizing Hero' : 'Generating Your Hero');
+  try {
+    const nameCheck = sanitizeHeroName(document.getElementById('heroName').value);
+    const name = nameCheck.name;
+    document.getElementById('heroName').value = name;
+    if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
+
+    const descSan = cleanPromptForSafety(document.getElementById('heroDesc').value || '', 'Character description');
+    const desc = descSan.cleaned;
+    const editRawInput = (document.getElementById('heroEditPrompt')?.value || '').trim();
+    const presetSummary = (typeof buildPresetPromptSummary === 'function') ? buildPresetPromptSummary() : '';
+    let combinedEdit = editRawInput;
+    if (isEdit && presetSummary && !editRawInput.toLowerCase().includes(presetSummary.toLowerCase())) {
+      combinedEdit = [presetSummary, editRawInput].filter(Boolean).join('; ');
+    } else if (isEdit && !combinedEdit) {
+      combinedEdit = presetSummary;
+    }
+    if (isEdit && !combinedEdit) throw new Error('Select a preset (hair, skin, outfit) or type a custom tweak first.');
+    const editSan = cleanPromptForSafety(combinedEdit, 'Attribute edit');
+    const editText = editSan.cleaned;
+
+    const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
+    const parts = [];
+    let promptText = '';
+    // The choice is made at photo conversion and stays with the hero for later edits and pages.
+    const realistic = isPhoto ? state.keepRealistic : Boolean(isEdit && state.hero?.keepRealistic);
+    if (isPhoto && state.hero?.originalImage) {
+      parts.push({ inlineData: parseDataUrl(state.hero.originalImage) });
+      promptText = realistic ? realisticPhotoPrompt(style.prompt, IMAGE_SAFETY_GUARD) : `STRICT LIKENESS CONVERSION: Transform the EXACT person in the attached reference photo into an anime/manga character sheet (front-facing upper body, clean neutral light-gray background). Preserve exact facial structure, jawline, nose, lips, eyes, skin tone, hair silhouette/color, and distinctive traits. Art style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
+    } else if (isEdit && state.hero?.image) {
+      parts.push({ inlineData: parseDataUrl(state.hero.image) });
+      if (realistic && state.hero.originalImage) parts.push({ inlineData: parseDataUrl(state.hero.originalImage) });
+      promptText = realistic ? realisticEditPrompt(style.prompt, editText, IMAGE_SAFETY_GUARD) : `IDENTITY-LOCKED EDIT: Keep the exact same face, pose, framing, background, and art style (${style.prompt}). Apply ONLY: "${editText}". ${IMAGE_SAFETY_GUARD}`;
+    } else {
+      promptText = `Anime/manga character reference sheet (front view upper body, plain light gray background). Description: ${desc}. Style: ${style.prompt}. ${IMAGE_SAFETY_GUARD}`;
+    }
+    parts.push({ text: promptText });
+    const data = await callGemini(state.imageModel, {
+      contents: [{ parts }],
+      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+    }, isPhoto ? 'Photo-to-Anime' : isEdit ? 'Hero Edit' : 'Hero Text');
+    const imgPart = (data?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
+    if (!imgPart) throw new Error('No image returned by model.');
+    if (state.hero?.image) state.heroHistory.push({ ...state.hero });
+    state.hero = {
+      name,
+      description: isEdit ? `${desc}; edited: ${editText}` : desc,
+      image: `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`,
+      originalImage: state.hero?.originalImage || null,
+      keepRealistic: realistic,
+      sourceLabel: isPhoto ? 'Photo Match' : isEdit ? 'Customized' : 'Generated'
+    };
+    state.hero.image = await compressDataUrl(state.hero.image, 1024, 0.8);
+    await persistHero();
+    if (isEdit) document.getElementById('heroEditPrompt').value = '';
+    renderHero();
+    if (isPhoto || !isEdit) setHeroStep(2);
+    return true;
+  } catch (e) {
+    addLog('error', 'Hero', e.message);
+    document.getElementById('consoleDrawer').classList.remove('hidden');
+    return false;
+  } finally {
+    hideLoaderOverlay();
+    btn.textContent = origText;
+    btn.disabled = false;
+  }
+}
+
+export async function draftStoryline() {
+  const prompt = document.getElementById('storyPrompt').value.trim();
+  if (!prompt) { addLog('warn', 'Story', 'Write a short plot first.'); return; }
+  const btn = document.getElementById('draftStoryBtn');
+  const origText = btn.textContent;
+  btn.textContent = 'Drafting storyline...'; btn.disabled = true;
+  showLoaderOverlay('Drafting Storyline & Scenes');
+  try {
+    const nameCheck = sanitizeHeroName(state.hero?.name || 'Hero');
+    if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
+    const promptSan = cleanPromptForSafety(prompt, 'Story plot');
+    const safePrompt = promptSan.cleaned;
+
+    const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
+    const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
+    const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). Style: ${style.prompt}. Genre: ${genre.directive}. Flow: ${state.isRTL ? 'Right-to-Left' : 'Left-to-Right'}. ${TEXT_SAFETY_GUARD}
+Required JSON schema:
+{
+  "title": "Short Catchy Title",
+  "synopsis": "2-3 sentence summary of the storyline",
+  "characters": {"hero": "...", "supporting": ["..."]},
+  "pages": [
+{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "..."}]}
+  ]
+}`;
+    const res = await callGemini(state.textModel, {
+      contents: [{ parts: [{ text: `${sys}\n\nStory idea: ${safePrompt}` }] }],
+      generationConfig: { responseMimeType: 'application/json' }
+    }, 'Draft Storyline');
+    const parsed = JSON.parse(res?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+    state.draftScript = parsed;
+    document.getElementById('draftTitleInput').value = parsed.title || 'Untitled Manga';
+    document.getElementById('draftSynopsisInput').value = parsed.synopsis || prompt;
+    updateComicGate();
+    setStoryStep(2);
+  } catch (e) {
+    addLog('error', 'Storyline', e.message);
+    document.getElementById('consoleDrawer').classList.remove('hidden');
+  } finally {
+    hideLoaderOverlay();
+    btn.textContent = origText; btn.disabled = false;
+  }
+}
+```
+
+### Page rendering request
+From `src/features/comic.js`.
+
+```js
+export async function renderComicPages() {
+  const storyReady = ensureDraftPages() && hasStoryDraft();
+  if (!hasHeroBase() || !storyReady) {
+    addLog('warn', 'Comic', 'Complete both Character and Story flows before generating the comic.');
+    updateComicGate();
+    return;
+  }
+  const btn = document.getElementById('genComicBtn');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  showLoaderOverlay('Drawing Manga Pages');
+  try {
+    const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
+    const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
+    const script = state.draftScript;
+    const pages = [];
+    const pageLayouts = [];
+    const usedLayouts = new Set();
+    let prevImg = null;
+    const totalPages = (script.pages || []).length;
+    for (let idx = 0; idx < totalPages; idx++) {
+      const p = script.pages[idx];
+      const arch = p.dynamicLayout || pickDynamicPageLayout(p, idx, totalPages, state.genreId, usedLayouts);
+      usedLayouts.add(arch.id);
+      pageLayouts.push(arch.label);
+      btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
+      const parts = [];
+      const realistic = Boolean(state.hero?.keepRealistic);
+      const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
+      if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
+      if (realistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
+      if (prevImg) addRef('Previous page (story continuity only, not a likeness source):', prevImg);
+      const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
+      const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
+      const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
+      const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
+      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      const imgRes = await callGemini(state.imageModel, {
+        contents: [{ parts }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+      }, `Page ${p.page_number}`);
+      const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
+      if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
+      const rawImgData = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+      const imgData = await compressDataUrl(rawImgData, 1280, 0.78);
+      prevImg = imgData;
+      pages.push(imgData);
+    }
+```
+
+<!-- appendix:end -->

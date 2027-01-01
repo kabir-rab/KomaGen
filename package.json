@@ -2,12 +2,17 @@
   "name": "komagen",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0-beta.28",
+  "version": "1.0.0-beta.29",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check": "node scripts/check-version.mjs && node scripts/spec-appendix.mjs --check",
+    "test": "vite build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "spec": "node scripts/spec-appendix.mjs",
+    "bump": "node scripts/bump.mjs",
+    "screenshots": "vite build && node scripts/screenshots.mjs"
   },
   "dependencies": {
     "jspdf": "^2.5.2",
@@ -19,6 +24,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "playwright": "1.63.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "vite": "^6.0.7",
