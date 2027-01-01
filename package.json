@@ -2,7 +2,7 @@
   "name": "komagen",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0-beta.33",
+  "version": "1.0.0-beta.34",
   "type": "module",
   "scripts": {
     "dev": "vite",
