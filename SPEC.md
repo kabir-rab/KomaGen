@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.34.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.35.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -59,7 +59,8 @@ Storage used against quota with a bar (warn at 82%), **Import a PDF comic**, the
 
 ### Read
 Without a story: "No story selected" and **Load from library**. With one: a cover slide, a slide per page, and an end slide (**Read Again**, **Back to Library**).
-- Top bar: title, page label (Cover, Page n / N, End), reading direction, show or hide arrow buttons (remembered), full screen (with a fixed-position fallback), download.
+- Top bar: no title or page number (screen readers only); reading direction, show or hide arrow buttons (remembered), full screen (with a fixed-position fallback), download.
+- The reader fills exactly the space between the header and the bottom tabs, with no page scroll. Short screens get tighter spacing and a one-line bottom bar.
 - Bottom: previous and next, a scrubber with a preview bubble, hint, zoom level (tap to reset).
 - Gestures: swipe to turn (threshold the smaller of 72 px or 16% of width, with resistance at both ends), pinch 100% to 400%, drag to pan when zoomed, tap the outer 15% to turn, tap the middle to hide the bars. Double tap toggles zoom.
 - Keys: arrows and Space turn pages, F full screen, Escape leaves full screen.
