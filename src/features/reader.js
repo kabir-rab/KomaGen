@@ -109,7 +109,7 @@ const titlePage = () => `
 
 function stampImages(story, root) {
   root.querySelectorAll('img[data-stamp]').forEach((img) => {
-    stampPage(story, img.getAttribute('src')).then((url) => { img.src = url; }).catch(() => {});
+    stampPage(story, img.getAttribute('src'), undefined, Number(img.dataset.page) || 0).then((url) => { img.src = url; }).catch(() => {});
   });
 }
 

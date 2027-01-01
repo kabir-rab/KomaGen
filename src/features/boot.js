@@ -22,6 +22,7 @@ import * as apiModule from './api.js';
 import * as safetyModule from './safety.js';
 import * as loaderModule from './loader.js';
 import * as generateModule from './generate.js';
+import * as storyDraftModule from './storyDraft.js';
 import * as lightboxModule from './lightbox.js';
 import * as comicModule from './comic.js';
 import * as libraryModule from './library.js';
@@ -30,7 +31,7 @@ import * as exporterModule from './exporter.js';
 import * as heroResetModule from './heroReset.js';
 
 // Markup generated at runtime (library cards, reader slides) calls these by name.
-Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule, heroResetModule);
+Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, storyDraftModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule, heroResetModule);
 
 let started = false;
 

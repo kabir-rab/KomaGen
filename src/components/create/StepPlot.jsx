@@ -1,6 +1,6 @@
 import { checkStoryPromptLive } from '../../features/safety.js';
 import { toggleRTL } from '../../features/settings.js';
-import { draftStoryline } from '../../features/generate.js';
+import { draftStoryline } from '../../features/storyDraft.js';
 
 export default function StepPlot() {
   return (

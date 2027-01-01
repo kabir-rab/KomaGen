@@ -259,11 +259,12 @@ export const realisticPhotoPrompt = (style, guard) =>
 export const realisticEditPrompt = (style, edit, guard) =>
   `Edit the first image (the character). The second image, if present, is the real photo and is the authority on likeness. Change ONLY this: "${edit}". Everything not named in that change stays identical, including pose, framing and background. ${LOCK} ${renderStyle(style)} ${guard}`;
 
-export const realisticPageRule = (style) =>
+// `changes` lists attributes the user changed after the photo; see heroChanges in the edit block.
+export const realisticPageRule = (style, changes) =>
   `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build. Keep them identical in every panel, angle and expression. ${LOCK} ${renderStyle(style)}`;
 ```
 
-### Hero, edit and storyline requests
+### Hero and edit requests
 From `src/features/generate.js`.
 
 ```js
@@ -344,7 +345,12 @@ export async function generateHero(mode) {
     btn.disabled = false;
   }
 }
+```
 
+### Storyline requests
+From `src/features/storyDraft.js`.
+
+```js
 export async function draftStoryline() {
   const prompt = document.getElementById('storyPrompt').value.trim();
   if (!prompt) { addLog('warn', 'Story', 'Write a short plot first.'); return; }
@@ -466,7 +472,7 @@ export async function renderComicPages() {
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page ${p.page_number} of ${totalPages}. Title: ${safeTitle}. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. ${IMAGE_SAFETY_GUARD} Panels:\n${safePanels}` });
       const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
@@ -515,7 +521,7 @@ export async function createCoverArt({ title, synopsis, styleId, genreId, print 
     const direction = COVER_DIRECTIONS[Math.floor(Math.random() * COVER_DIRECTIONS.length)];
     const parts = heroReferences();
     const likeness = parts.length ? 'CRITICAL: The picture features the hero. Keep their exact face, hair, and outfit identical to the attached reference sheet.' : 'The picture features the hero of the story.';
-    parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt) : ''} Style: ${style.prompt}. Mood (${genre.label}): ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep the hero's face clear of both. ${IMAGE_SAFETY_GUARD}` });
+    parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Mood (${genre.label}): ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep the hero's face clear of both. ${IMAGE_SAFETY_GUARD}` });
     const res = await requestPage(parts, pageConfigs(print), 'Title page');
     const image = (res?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
     if (!image) throw new Error('No image returned');
