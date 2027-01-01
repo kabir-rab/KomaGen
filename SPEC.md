@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.33.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.34.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -113,7 +113,7 @@ Every new comic has a title page before page 1.
 
 ## 7. Watermark, export and import
 
-- **Watermark:** "KomaGen" at the bottom centre; font size 2.2% of the shorter side (at least 10 px), white at 55% with a black edge at 30%. Added to reader pages, PNG and PDF exports and the hero download. Saved originals are not changed.
+- **Marks:** bottom right, a translucent dark rounded pill with the unchanged app icon and "KomaGen" in white. Story pages also carry the story title bottom left in a fainter pill (13 px on a 600 px page, ellipsis if long). Both inset about 2% and scale with the page. Title pages and the hero download carry only the logo pill. Added to reader pages and exports; saved originals are not changed, and imports already marked are left alone.
 - **PDF export:** a 6 × 9 in portrait book page (432 × 648 pt) per image, fitted and centred in a 5.5 × 8.25 in art box. Properties: the title, and keywords `komagen:wm komagen:book`, plus `komagen:rtl` for right-to-left. A title page is page 1, adding `komagen:cover`.
 - **PDF import:** up to 50 MB and 40 pages, no password. Render each page with the longer side 1280 px as JPEG 0.85. Title from the document, else the file name, cleaned, at most 80 characters. Keywords restore direction and prevent a second watermark. With `komagen:book`, render only the art box, so no second margin appears; its longer side is 1280 px, or 2528 px with Print quality, never above what the PDF holds. Do not evaluate code from the file.
 
