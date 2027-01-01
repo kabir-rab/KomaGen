@@ -6,7 +6,7 @@ import { addLog } from './console.js';
 export async function resetStory() {
   const ok = await confirmAction(
     'Reset Story',
-    'This will clear your plot, drafted storyline, and scene preview. Continue?',
+    'This will clear your plot, drafted storyline, characters, and scene preview. Continue?',
     'Reset Story'
   );
   if (!ok) return;
@@ -32,6 +32,7 @@ export function clearStory() {
   if (promptEl) promptEl.value = '';
   if (titleEl) titleEl.value = '';
   if (synEl) synEl.value = '';
+  document.getElementById('draftCharacterList')?.replaceChildren();
   if (sceneList) sceneList.innerHTML = '';
   if (safetyNote) {
     safetyNote.textContent = '';

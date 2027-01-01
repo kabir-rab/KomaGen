@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.37.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.38.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -51,7 +51,7 @@ Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name
 ### Create (Story Studio), three tabs
 A reset button asks, then clears the story.
 1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
-2. **Storyline:** editable title and summary, **Re-draft**, **Review Scenes**. Needs a draft.
+2. **Storyline:** editable title, summary and supporting character names and descriptions (add or remove). **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the title, summary, characters, hero, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated.
 3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
 
 ### Library
@@ -85,7 +85,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
-3. **Storyline:** JSON with title, synopsis, characters and pages of panels. If pages are missing, build placeholders from the summary.
+3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
 5. While waiting, show a full-screen loader with rotating lines.
 
@@ -422,48 +422,144 @@ export async function generateHero(mode) {
 From `src/features/storyDraft.js`.
 
 ```js
-export async function draftStoryline() {
-  const prompt = document.getElementById('storyPrompt').value.trim();
-  if (!prompt) { addLog('warn', 'Story', 'Write a short plot first.'); return; }
-  const btn = document.getElementById('draftStoryBtn');
-  const origText = btn.textContent;
-  btn.textContent = 'Drafting storyline...'; btn.disabled = true;
-  showLoaderOverlay('Drafting Storyline & Scenes');
-  try {
-    const nameCheck = sanitizeHeroName(state.hero?.name || 'Hero');
-    if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
-    const promptSan = cleanPromptForSafety(prompt, 'Story plot');
-    const safePrompt = promptSan.cleaned;
+// Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
 
-    const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
-    const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
-    const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). Style: ${style.prompt}. Genre: ${genre.directive}. Flow: ${state.isRTL ? 'Right-to-Left' : 'Left-to-Right'}. ${TEXT_SAFETY_GUARD}
-Required JSON schema:
-{
-  "title": "Short Catchy Title",
-  "synopsis": "2-3 sentence summary of the storyline",
-  "characters": {"hero": "...", "supporting": ["..."]},
-  "pages": [
-{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "..."}]}
-  ]
-}`;
-    const res = await callGemini(state.textModel, {
-      contents: [{ parts: [{ text: `${sys}\n\nStory idea: ${safePrompt}` }] }],
-      generationConfig: { responseMimeType: 'application/json' }
-    }, 'Draft Storyline');
-    const parsed = JSON.parse(res?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-    state.draftScript = parsed;
-    document.getElementById('draftTitleInput').value = parsed.title || 'Untitled Manga';
-    document.getElementById('draftSynopsisInput').value = parsed.synopsis || prompt;
-    updateComicGate();
-    setStoryStep(2);
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// A character may arrive as {name, description} or as a bare name.
+const character = (value) => (typeof value === 'string'
+  ? { name: value.trim(), description: '' }
+  : { name: text(value?.name), description: text(value?.description) });
+
+function renderCharacters(list) {
+  const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
+  document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
+    <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
+      <div class="flex gap-2">
+        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} text-sm font-semibold" />
+        <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
+      </div>
+      <textarea data-field="description" rows="2" placeholder="Short description" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
+    </div>
+  `).join('');
+}
+
+export function addCharacter() {
+  if (!state.draftScript) return;
+  syncDraftFromInputs();
+  state.draftScript.characters.supporting.push({ name: '', description: '' });
+  renderCharacters(state.draftScript.characters.supporting);
+  updateComicGate();
+}
+
+export function removeCharacter(index) {
+  if (!state.draftScript) return;
+  syncDraftFromInputs();
+  state.draftScript.characters.supporting.splice(index, 1);
+  renderCharacters(state.draftScript.characters.supporting);
+  updateComicGate();
+}
+
+// What both requests say about the comic being made.
+function brief() {
+  const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
+  const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
+  return `Style: ${style.prompt}. Genre: ${genre.directive}. Flow: ${state.isRTL ? 'Right-to-Left' : 'Left-to-Right'}. ${TEXT_SAFETY_GUARD}`;
+}
+
+async function askForJson(prompt, label) {
+  const res = await callGemini(state.textModel, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json' }
+  }, label);
+  return JSON.parse(res?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+}
+
+// Runs one request with its button busy and the loader up.
+async function busy(buttonId, busyText, loaderTitle, task) {
+  const btn = document.getElementById(buttonId);
+  const origText = btn.textContent;
+  btn.textContent = busyText; btn.disabled = true;
+  showLoaderOverlay(loaderTitle);
+  try {
+    await task();
   } catch (e) {
     addLog('error', 'Storyline', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');
   } finally {
     hideLoaderOverlay();
     btn.textContent = origText; btn.disabled = false;
+    updateComicGate();
   }
+}
+
+export async function draftStoryline() {
+  const prompt = document.getElementById('storyPrompt').value.trim();
+  if (!prompt) { addLog('warn', 'Story', 'Write a short plot first.'); return; }
+  await busy('draftStoryBtn', 'Drafting storyline...', 'Drafting Storyline', async () => {
+    const nameCheck = sanitizeHeroName(state.hero?.name || 'Hero');
+    if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
+    const safePrompt = cleanPromptForSafety(prompt, 'Story plot').cleaned;
+
+    const sys = `Output STRICT JSON only. Plan the storyline of a ${state.pageCount}-page manga starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). ${brief()}
+Give only the title, synopsis and characters. Do not write pages, panels or scenes yet.
+Required JSON schema:
+{
+  "title": "Short Catchy Title",
+  "synopsis": "2-3 sentence summary of the storyline",
+  "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "description": "Short description"}]}
+}`;
+    const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
+    const title = text(parsed.title) || 'Untitled Manga';
+    const synopsis = text(parsed.synopsis) || safePrompt;
+    const supporting = [parsed.characters?.supporting || []].flat().map(character)
+      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase());
+    document.getElementById('draftTitleInput').value = title;
+    document.getElementById('draftSynopsisInput').value = synopsis;
+    renderCharacters(supporting);
+    state.draftScript = { title, synopsis, characters: { hero: character(parsed.characters?.hero), supporting }, pages: [], scenesKey: null };
+    document.getElementById('scenePreviewList').innerHTML = '';
+    setStoryStep(2);
+  });
+}
+
+export async function createScenes() {
+  const draft = state.draftScript;
+  if (!draft) return;
+  // Nothing has changed since the scenes were written, so there is nothing to ask for.
+  if (hasStoryDraft()) { setStoryStep(3); return; }
+  syncDraftFromInputs();
+  if (!draft.title || !draft.synopsis) {
+    addLog('warn', 'Story', 'Give your comic a title and a storyline summary first.');
+    document.getElementById(draft.title ? 'draftSynopsisInput' : 'draftTitleInput').focus();
+    return;
+  }
+  await busy('createScenesBtn', 'Creating scenes...', 'Writing Scenes', async () => {
+    const key = sceneKey();
+    const clean = (value, label) => cleanPromptForSafety(value, label).cleaned;
+    const { hero, supporting } = storyCharacters();
+    const cast = {
+      hero: { name: hero.name, description: clean(hero.description, 'Hero description') },
+      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), description: clean(c.description, 'Character description') }))
+    };
+    const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
+The title, synopsis and characters below are confirmed. Use exactly these character names, never rename them, and add no other named characters.
+Required JSON schema:
+{
+  "pages": [
+{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "..."}]}
+  ]
+}`;
+    const story = { title: clean(draft.title, 'Comic title'), synopsis: clean(draft.synopsis, 'Storyline'), characters: cast };
+    const parsed = await askForJson(`${sys}\n\nConfirmed storyline: ${JSON.stringify(story)}`, 'Create Scenes');
+    const pages = Array.isArray(parsed.pages) ? parsed.pages.filter((p) => p?.panels?.length) : [];
+    if (!pages.length) throw new Error('No scenes came back. Try again.');
+    // The story may have been reset while waiting.
+    if (state.draftScript !== draft) return;
+    draft.pages = pages;
+    draft.scenesKey = key;
+    setStoryStep(3);
+  });
 }
 ```
 

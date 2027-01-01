@@ -44,7 +44,7 @@ export default function StepPlot() {
         </span>
       </button>
       <button onClick={(event) => { draftStoryline(); }} id="draftStoryBtn" className="w-full py-3.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] text-white font-semibold text-sm shadow-lg shadow-[#7C5CFC]/20">
-        {" Draft Storyline & Scenes → "}
+        {" Draft Storyline → "}
       </button>
     </div>
   );

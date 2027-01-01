@@ -41,6 +41,7 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `readerLayout.test.mjs` | The reader fits every screen size; nothing at the top |
 | `pageHeader.test.mjs` | No title or page number is requested in the art |
 | `heroEdit.test.mjs` | Edits change only what was picked; undo |
+| `storyStages.test.mjs` | Plot confirmed before scenes; stale scenes blocked |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

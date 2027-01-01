@@ -42,7 +42,10 @@ async function fakeGemini(context, gemini) {
     if (gemini.failPages && body.includes('Manga Page')) return json({ error: 'failed on purpose' }, 500);
     const reply = (part) => json({ candidates: [{ content: { parts: [part] } }] });
     if (body.includes('responseMimeType')) {
-      const script = { title: 'Test Tale', synopsis: 'A test.', pages: [{ page_number: 1, panels: [{ panel: 1, action: 'walks', dialogue: '' }] }] };
+      // Only the scene request spells out the page schema.
+      const script = body.includes('page_number')
+        ? { pages: [{ page_number: 1, panels: [{ panel: 1, action: 'walks', dialogue: '' }] }] }
+        : { title: 'Test Tale', synopsis: 'A test.', characters: { hero: { name: 'Ren', description: 'red coat' }, supporting: [{ name: 'Mika', description: 'a friend' }] } };
       return reply({ text: JSON.stringify(script) });
     }
     return reply({ inlineData: { mimeType: 'image/png', data: PNG } });
@@ -113,5 +116,6 @@ export async function draftStory(page, { rtl = false } = {}) {
   await page.fill('#storyPrompt', 'a walk');
   await page.click('#draftStoryBtn');
   await page.waitForSelector('#story-step-2:not(.hidden)');
-  await page.evaluate(() => window.setStoryStep(3));
+  await page.click('#createScenesBtn');
+  await page.waitForSelector('#story-step-3:not(.hidden)');
 }

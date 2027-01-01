@@ -13,6 +13,7 @@ export let state = {
   heroStep: 1,
   heroCreationMode: 'photo',
   storyStep: 1,
+  // { title, synopsis, characters: {hero, supporting}, pages, scenesKey }
   draftScript: null,
   stories: JSON.parse(localStorage.getItem('komagen_stories') || '[]'),
   genreId: 'action',
