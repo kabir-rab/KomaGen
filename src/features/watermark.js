@@ -40,8 +40,16 @@ function fit(ctx, text, maxWidth) {
   return '';
 }
 
-/** Logo and app name bottom right; the story title, if given, bottom left. */
-function drawMarks(ctx, width, height, mark, title) {
+/** A subtle pill holding the title or the page number. */
+function label(ctx, x, middle, width, text, u) {
+  const height = 24 * u;
+  pill(ctx, x, middle - height / 2, width, height, 'rgba(10,10,12,0.55)');
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(text, x + (width - ctx.measureText(text).width) / 2, middle);
+}
+
+/** Logo and app name bottom right; if given, the story title bottom left and the page number bottom centre. */
+function drawMarks(ctx, width, height, mark, title, pageNumber) {
   const u = width / 600; // sizes are for a 600px-wide page
   const insetX = width * 0.02;
   const bottom = height - height * 0.02;
@@ -61,19 +69,21 @@ function drawMarks(ctx, width, height, mark, title) {
   ctx.fillStyle = '#fff';
   ctx.fillText(WATERMARK, brandX + before + icon + gap, middle);
 
-  if (!title) return;
   ctx.font = `500 ${13 * u}px ${FONT}`;
   const pad = 10 * u;
-  const text = fit(ctx, title, brandX - 10 * u - insetX - 2 * pad);
-  if (!text) return;
-  const titleHeight = 24 * u;
-  pill(ctx, insetX, middle - titleHeight / 2, ctx.measureText(text).width + 2 * pad, titleHeight, 'rgba(10,10,12,0.35)');
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillText(text, insetX + pad, middle);
+  let titleEnd = brandX; // the title stops short of whatever comes next
+  if (pageNumber) {
+    const number = String(pageNumber);
+    const numberWidth = Math.max(24 * u, ctx.measureText(number).width + 2 * pad);
+    titleEnd = (width - numberWidth) / 2;
+    label(ctx, titleEnd, middle, numberWidth, number, u);
+  }
+  const text = title && fit(ctx, title, titleEnd - 10 * u - insetX - 2 * pad);
+  if (text) label(ctx, insetX, middle, ctx.measureText(text).width + 2 * pad, text, u);
 }
 
-async function mark(src, type, title) {
-  const id = JSON.stringify([type, title, src]);
+async function mark(src, type, title, pageNumber) {
+  const id = JSON.stringify([type, title, pageNumber, src]);
   if (cache.has(id)) return cache.get(id);
   const [img, brand] = await Promise.all([load(src), loadLogo()]);
   const canvas = document.createElement('canvas');
@@ -81,7 +91,7 @@ async function mark(src, type, title) {
   canvas.height = img.naturalHeight || 800;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  drawMarks(ctx, canvas.width, canvas.height, brand, title);
+  drawMarks(ctx, canvas.width, canvas.height, brand, title, pageNumber);
   const out = canvas.toDataURL(type, 0.92);
   // A copy made without the logo is not kept, so the logo can appear later.
   if (brand) {
@@ -93,11 +103,11 @@ async function mark(src, type, title) {
 
 /** Returns a copy of the image with the KomaGen logo pill at the bottom right. The original is untouched. */
 export function watermark(src, type = 'image/jpeg') {
-  return mark(src, type, '');
+  return mark(src, type, '', 0);
 }
 
-/** A story page: logo pill plus the story title. Skips stories imported from a PDF that KomaGen had already marked. */
-export function stampPage(story, src, type = 'image/jpeg') {
+/** A story page: logo pill, story title and page number (0 for none). Skips stories imported from a PDF that KomaGen had already marked. */
+export function stampPage(story, src, type = 'image/jpeg', pageNumber = 0) {
   if (story.watermarked) return Promise.resolve(src);
-  return mark(src, type, (story.title || '').replace(/\s+/g, ' ').trim());
+  return mark(src, type, (story.title || '').replace(/\s+/g, ' ').trim(), pageNumber);
 }
