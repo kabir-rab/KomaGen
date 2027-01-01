@@ -1,5 +1,5 @@
 import { switchTab } from '../../features/ui.js';
-import { toggleRTL } from '../../features/settings.js';
+import { toggleReaderRTL } from '../../features/settings.js';
 import { toggleReaderControls, toggleReaderFullscreen, readerPrev, readerNext, onScrubberInput, onScrubberCommit, resetZoom } from '../../features/reader.js';
 import { openExtractModal } from '../../features/exporter.js';
 
@@ -27,7 +27,7 @@ export default function ReadTab() {
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button type="button" onClick={(event) => { toggleRTL(); }} id="readerRtlBtn" className="reader-glass rounded-full px-2.5 py-1.5 text-[11px] font-mono text-zinc-300 hover:bg-white/10" title="Toggle Japanese Right-to-Left">
+            <button type="button" onClick={(event) => { toggleReaderRTL(); }} id="readerRtlBtn" className="reader-glass rounded-full px-2.5 py-1.5 text-[11px] font-mono text-zinc-300 hover:bg-white/10" title="Toggle Japanese Right-to-Left">
               LTR
             </button>
             <button type="button" onClick={(event) => { toggleReaderControls(); }} id="readerControlsToggle" className="reader-glass rounded-full w-8 h-8 flex items-center justify-center text-white hover:bg-white/10" title="Toggle on-screen buttons" aria-label="Toggle on-screen buttons">

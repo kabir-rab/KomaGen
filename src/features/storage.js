@@ -96,18 +96,25 @@ export async function updateStorageMeter() {
 }
 
 export async function persistHero() {
+  let saved = true;
   try {
+    // Older versions also kept a copy here, which could bring a cleared hero back.
+    localStorage.removeItem('komagen_hero');
     await idbSet('hero', state.hero);
   } catch (e) {
+    saved = false;
     addLog('warn', 'Storage', 'IndexedDB hero save failed: ' + e.message);
   }
   await updateStorageMeter();
+  return saved;
 }
 
 export async function persistStories() {
+  let saved = true;
   try {
     await idbSet('stories', state.stories);
   } catch (e) {
+    saved = false;
     if (e && (e.name === 'QuotaExceededError' || String(e).includes('Quota'))) {
       showStorageWarning('Storage quota exceeded! Export a comic as PDF and delete older stories to save new ones.');
     } else {
@@ -115,6 +122,7 @@ export async function persistStories() {
     }
   }
   await updateStorageMeter();
+  return saved;
 }
 
 export function compressDataUrl(dataUrl, maxDim = 1280, quality = 0.78) {

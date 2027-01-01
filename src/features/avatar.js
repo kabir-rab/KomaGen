@@ -7,11 +7,18 @@ import { confirmAction } from './settings.js';
 import { compressDataUrl, persistHero } from './storage.js';
 import { addLog } from './console.js';
 import { generateHero } from './generate.js';
+import { clearHero } from './heroReset.js';
+
+function showNameRequired() {
+  const hint = document.getElementById('heroNameHint');
+  if (hint) { hint.textContent = 'Please enter a character name.'; hint.classList.remove('hidden'); }
+}
 
 export function setHeroStep(n) {
   const target = Math.max(1, Math.min(5, Number(n) || 1));
   if (target > 1 && !hasValidHeroName()) {
-    onHeroNameInput();
+    if (document.getElementById('heroName')?.value.trim()) onHeroNameInput();
+    else showNameRequired();
     return;
   }
   state.heroStep = target;
@@ -49,16 +56,7 @@ export function setHeroStep(n) {
 export async function resetHero() {
   const ok = await confirmAction('Start Over', 'Clear your current hero and restart the 5-step flow?', 'Start Over');
   if (!ok) return;
-  state.hero = null;
-  state.heroHasGenerated = false;
-  state.heroCustomExtra = '';
-  state.heroTraitsTouched = { hairStyle: false, hairColor: false, skinColor: false, outfit: false };
-  state.heroCreationMode = 'text';
-  state.heroStep = 1;
-  const inp = document.getElementById('heroName');
-  if (inp) inp.value = 'Kira';
-  await persistHero();
-  setHeroStep(1);
+  await clearHero();
 }
 
 export function renderHero() {
@@ -71,7 +69,7 @@ export function renderHero() {
   const convBtn = document.getElementById('convertPhotoBtn');
   const remBtn = document.getElementById('removeOrigBtn');
 
-  const displayName = (document.getElementById('heroName')?.value || state.hero?.name || 'Kira').trim() || 'Kira';
+  const displayName = (document.getElementById('heroName')?.value || state.hero?.name || '').trim();
   if (nameEl) nameEl.textContent = displayName;
   if (nameWrap) nameWrap.classList.toggle('hidden', state.heroStep === 1);
 
@@ -104,6 +102,10 @@ export function renderHero() {
     }
   }
 
+  // A hidden <img> must not keep holding a picture that has been removed.
+  if (!hasRealImg) mainImg?.removeAttribute('src');
+  if (!state.hero?.originalImage) document.getElementById('heroOrigPreviewImg')?.removeAttribute('src');
+
   const hasOrig = Boolean(state.hero?.originalImage);
   if (convBtn) convBtn.disabled = !hasOrig;
   if (remBtn) remBtn.classList.toggle('hidden', !hasOrig);
@@ -120,7 +122,7 @@ export function handleHeroUpload(e) {
   const reader = new FileReader();
   reader.onload = async () => {
     const compressed = await compressDataUrl(reader.result, 1024, 0.9);
-    const name = (document.getElementById('heroName')?.value || state.hero?.name || 'Kira').trim();
+    const name = (document.getElementById('heroName')?.value || state.hero?.name || '').trim();
     state.hero = {
       name,
       description: document.getElementById('heroDesc')?.value || '',
@@ -227,8 +229,7 @@ export function confirmHeroNameAndNext() {
   }
   const name = (input?.value || '').trim();
   if (!name) {
-    const hint = document.getElementById('heroNameHint');
-    if (hint) { hint.textContent = 'Please enter a character name.'; hint.classList.remove('hidden'); }
+    showNameRequired();
     return;
   }
   if (!state.hero) state.hero = { name, description: '', image: null, originalImage: null, sourceLabel: '' };
@@ -366,7 +367,7 @@ export async function runHeroGeneration(mode) {
   await new Promise(r => setTimeout(r, 850));
 
   state.heroTraits.seed = (state.heroTraits.seed || 0) + 1;
-  const name = (document.getElementById('heroName')?.value || state.hero?.name || 'Kira').trim();
+  const name = (document.getElementById('heroName')?.value || state.hero?.name || '').trim();
   const svgStr = buildCharacterSVG(state.heroTraits, name);
   const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgStr)));
   state.hero = {

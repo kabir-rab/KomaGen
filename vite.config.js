@@ -38,7 +38,7 @@ export default defineConfig({
     csp,
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       manifest: {
         name: 'KomaGen — AI Manga Studio',
         short_name: 'KomaGen',

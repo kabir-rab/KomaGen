@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { state } from '../../features/state.js';
+import { RESET_EVENT } from '../../features/uiEvents.js';
 
 export default function RealismToggle() {
   const [on, setOn] = useState(state.keepRealistic);
+  useEffect(() => {
+    const sync = () => setOn(state.keepRealistic);
+    window.addEventListener(RESET_EVENT, sync);
+    return () => window.removeEventListener(RESET_EVENT, sync);
+  }, []);
   const toggle = () => {
     state.keepRealistic = !on;
     try { localStorage.setItem('komagen_keep_realistic', String(!on)); } catch { /* optional preference */ }

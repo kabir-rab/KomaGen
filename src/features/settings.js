@@ -59,11 +59,16 @@ export function syncRtlUI() {
       : 'w-4 h-4 rounded-full bg-zinc-300 transition-transform translate-x-0';
   }
   if (readerBtn) {
-    readerBtn.textContent = active ? 'RTL' : 'LTR';
-    readerBtn.className = active
+    readerBtn.textContent = state.readerRTL ? 'RTL' : 'LTR';
+    readerBtn.className = state.readerRTL
       ? 'reader-glass rounded-full px-2.5 py-1.5 text-[11px] font-mono text-[#d8b4fe] hover:bg-white/10'
       : 'reader-glass rounded-full px-2.5 py-1.5 text-[11px] font-mono text-zinc-300 hover:bg-white/10';
   }
+}
+
+export function toggleReaderRTL() {
+  state.readerRTL = !state.readerRTL;
+  syncRtlUI();
 }
 
 export function toggleRTL() {

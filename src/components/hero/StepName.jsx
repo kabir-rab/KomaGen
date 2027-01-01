@@ -1,6 +1,12 @@
 import { onHeroNameInput } from '../../features/safety.js';
 import { confirmHeroNameAndNext } from '../../features/avatar.js';
 
+// An empty field is neither safe nor unsafe, so it shows no status.
+const onNameInput = (value) => {
+  onHeroNameInput();
+  if (!value.trim()) document.getElementById('heroNameStatus').textContent = '';
+};
+
 export default function StepName() {
   return (
     <div id="hero-step-1" className="hero-step-panel space-y-4">
@@ -13,11 +19,9 @@ export default function StepName() {
         </p>
       </div>
       <div className="space-y-2">
-        <input id="heroName" type="text" defaultValue="Kira" onInput={(event) => { onHeroNameInput(); }} onKeyDown={(event) => { if(event.key==='Enter') confirmHeroNameAndNext(); }} placeholder="Enter character name..." className="w-full bg-black/40 border border-white/15 rounded-2xl px-4 py-3 text-sm text-center font-medium text-white focus:outline-none focus:border-[#7C5CFC]" />
+        <input id="heroName" type="text" onInput={(event) => { onNameInput(event.currentTarget.value); }} onKeyDown={(event) => { if(event.key==='Enter') confirmHeroNameAndNext(); }} placeholder="Enter character name..." aria-label="Character name" className="w-full bg-black/40 border border-white/15 rounded-2xl px-4 py-3 text-sm text-center font-medium text-white focus:outline-none focus:border-[#7C5CFC]" />
         <div className="flex items-center justify-center gap-2">
-          <span id="heroNameStatus" className="text-[10px] text-emerald-400">
-            Safe name
-          </span>
+          <span id="heroNameStatus" className="text-[10px] text-emerald-400" />
         </div>
         <p id="heroNameHint" className="hidden text-[11px] text-rose-300 text-center" />
       </div>

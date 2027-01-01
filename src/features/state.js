@@ -5,7 +5,7 @@ export let state = {
   textModel: localStorage.getItem('komagen_text_model') || DEFAULT_TEXT_MODEL,
   keepRealistic: localStorage.getItem('komagen_keep_realistic') === 'true',
   imageModel: localStorage.getItem('komagen_image_model') || DEFAULT_IMAGE_MODEL,
-  hero: JSON.parse(localStorage.getItem('komagen_hero') || 'null'),
+  hero: null, // hydrated from IndexedDB by boot()
   heroHistory: [],
   heroStep: 1,
   heroCreationMode: 'photo',
@@ -16,9 +16,27 @@ export let state = {
   styleId: 'shonen',
   pageCount: 2,
   isRTL: false,
+  readerRTL: false,
+  directionFor: null,
   activeStory: null,
   pageIndex: 0,
   zoom: 1,
   logs: [],
   rateLimitTimer: null
 };
+
+export const defaultHeroTraits = () => ({
+  hairStyle: 'bob',
+  hairColor: '#E2E8F0',
+  skinColor: '#FDE2D2',
+  outfit: 'techwear',
+  accessory: true,
+  seed: 0
+});
+
+export const untouchedHeroTraits = () => ({
+  hairStyle: false,
+  hairColor: false,
+  skinColor: false,
+  outfit: false
+});

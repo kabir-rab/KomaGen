@@ -1,3 +1,5 @@
+import { clearHero } from './heroReset.js';
+import { clearStory } from './reset.js';
 import { realisticPageRule } from './likeness.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
@@ -137,7 +139,7 @@ export async function renderComicPages() {
 
     const newStory = { title: script.title || 'Untitled Manga', isRTL: state.isRTL, pages, pageLayouts };
     state.stories.unshift(newStory);
-    await persistStories();
+    const saved = await persistStories();
     state.activeStory = newStory;
     state.readerSlide = 0;
     state.pageIndex = 0;
@@ -145,6 +147,13 @@ export async function renderComicPages() {
     renderLibrary();
     renderReader();
     switchTab('read');
+    // The cycle is over only once the comic is safely stored. Otherwise keep the work.
+    if (saved) {
+      await clearHero();
+      clearStory();
+    } else {
+      addLog('error', 'Comic', 'The comic could not be saved, so your hero and story were kept. Export it before closing.');
+    }
   } catch (e) {
     addLog('error', 'Comic', e.message);
     document.getElementById('consoleDrawer').classList.remove('hidden');
@@ -152,5 +161,6 @@ export async function renderComicPages() {
     hideLoaderOverlay();
     btn.disabled = false;
     btn.textContent = origText;
+    updateComicGate();
   }
 }

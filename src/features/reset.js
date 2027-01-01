@@ -10,6 +10,12 @@ export async function resetStory() {
     'Reset Story'
   );
   if (!ok) return;
+  clearStory();
+  addLog('info', 'StoryStudio', 'Story draft, plot, and scene preview reset.');
+}
+
+/** Returns Story Studio to its default blank state. Synchronous, no confirmation. */
+export function clearStory() {
   state.draftScript = null;
   state.storyStep = 1;
   state.genreId = 'action';
@@ -22,21 +28,23 @@ export async function resetStory() {
   const synEl = document.getElementById('draftSynopsisInput');
   const sceneList = document.getElementById('scenePreviewList');
   const safetyNote = document.getElementById('storySafetyNote');
-  const styleSel = document.getElementById('styleSelect');
 
   if (promptEl) promptEl.value = '';
   if (titleEl) titleEl.value = '';
   if (synEl) synEl.value = '';
   if (sceneList) sceneList.innerHTML = '';
-  if (safetyNote) safetyNote.classList.add('hidden');
-  if (styleSel) styleSel.value = 'shonen';
+  if (safetyNote) {
+    safetyNote.textContent = '';
+    safetyNote.classList.add('hidden');
+  }
 
   syncRtlUI();
-
   renderSelectors();
+  // After renderSelectors, which fills the style options if they are still empty.
+  const styleSel = document.getElementById('styleSelect');
+  if (styleSel) styleSel.value = state.styleId;
   setStoryStep(1);
   updateComicGate();
-  addLog('info', 'StoryStudio', 'Story draft, plot, and scene preview reset.');
 }
 
 export function syncHeroSummary() {

@@ -1,3 +1,4 @@
+import { activity } from './uiEvents.js';
 import { state } from './state.js';
 import { persistStories } from './storage.js';
 import { renderLibrary } from './library.js';
@@ -24,6 +25,15 @@ export async function importPdf(file, onProgress = () => {}) {
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw new Error('Choose a PDF file.');
   if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`The file is over ${MAX_FILE_MB} MB.`);
 
+  activity.importing = true;
+  try {
+    return await readPdf(file, onProgress);
+  } finally {
+    activity.importing = false;
+  }
+}
+
+async function readPdf(file, onProgress) {
   const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
   try {

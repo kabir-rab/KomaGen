@@ -50,8 +50,8 @@ export default function KeyGate({ children }) {
     <>
       <div className="contents" ref={(el) => { if (el) el.inert = locked; }}>{children}</div>
       {locked && (
-        <div role="dialog" aria-modal="true" aria-labelledby="gateTitle" className="fixed inset-0 z-[95] bg-[#0A0A0C] overflow-y-auto flex items-center justify-center p-5">
-          <form onSubmit={submit} className="w-full max-w-sm text-sm">
+        <div role="dialog" aria-modal="true" aria-labelledby="gateTitle" className="fixed inset-0 z-[95] bg-[#0A0A0C] overflow-y-auto flex p-5">
+          <form onSubmit={submit} className="w-full max-w-sm m-auto text-sm">
             <img src="./icons/icon-192x192.png" alt="" className="w-20 h-20 rounded-2xl" />
             <h1 id="gateTitle" className="mt-4 text-xl font-bold">Add your Gemini API key</h1>
             <p className="mt-2 text-zinc-400">
@@ -64,7 +64,8 @@ export default function KeyGate({ children }) {
             <button type="submit" disabled={status === 'checking' || !draft.trim()} className="mt-4 w-full h-11 rounded-xl bg-[#7C5CFC] font-semibold disabled:opacity-50">
               {status === 'checking' ? 'Checking…' : 'Save and continue'}
             </button>
-            <div className="mt-3 flex justify-center"><InstallButton /></div>
+            {/* The bottom padding leaves room for the install hint under the button. */}
+            <div className="mt-3 pb-16 flex justify-center"><InstallButton /></div>
           </form>
         </div>
       )}

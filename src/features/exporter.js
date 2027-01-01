@@ -1,3 +1,4 @@
+import { activity } from './uiEvents.js';
 import { stampPage } from './watermark.js';
 import { jspdf } from '../lib/pdf.js';
 import { state } from './state.js';
@@ -9,6 +10,16 @@ export function openExtractModal() {
 }
 
 export function closeExtractModal() { document.getElementById('extractModal').classList.add('hidden'); }
+
+// Stops an app update from reloading the page halfway through an export.
+async function whileExporting(task) {
+  activity.exporting = true;
+  try {
+    await task();
+  } finally {
+    activity.exporting = false;
+  }
+}
 
 const slug = (story) => (story.title || 'komagen').replace(/\s+/g, '_');
 
@@ -30,7 +41,11 @@ export async function downloadCurrentPage() {
   await savePage(state.activeStory, state.pageIndex);
 }
 
-export async function downloadAllPagesPNG() {
+export function downloadAllPagesPNG() {
+  return whileExporting(downloadAll);
+}
+
+async function downloadAll() {
   const story = state.activeStory;
   if (!story) return;
   closeExtractModal();
@@ -40,7 +55,11 @@ export async function downloadAllPagesPNG() {
   }
 }
 
-export async function exportStoryPDF(story) {
+export function exportStoryPDF(story) {
+  return whileExporting(() => buildPDF(story));
+}
+
+async function buildPDF(story) {
   if (!story?.pages?.length) return;
   try {
     const { jsPDF } = jspdf;
