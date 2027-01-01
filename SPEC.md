@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.29.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.30.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 

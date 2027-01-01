@@ -31,6 +31,7 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `hero.test.mjs` | Photo upload, likeness rules, removed photo stays removed |
 | `install.test.mjs` | Install arrow and installed app |
 | `updates.test.mjs` | New build applied when idle, held while busy, offline start |
+| `title.test.mjs` | Page title carries no version |
 
 ## Not covered
 Real Gemini output, real phones and iPad, Safari, and how things look. Check those by hand after a release.
