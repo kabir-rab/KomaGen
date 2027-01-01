@@ -1,3 +1,5 @@
+import { useState, useSyncExternalStore } from 'react';
+import { checkForUpdate, isUpdateReady, reloadNow, subscribe } from '../../pwa/update.js';
 import { IS_BETA, RELEASE_DATE, VERSION } from '../../appInfo.js';
 
 const Section = ({ title, children }) => (
@@ -26,12 +28,40 @@ export function DataInfo() {
       <Section title="Stored on your device, encrypted">Your API key.</Section>
       <Section title="Stored on your device, not encrypted">Your hero (including any uploaded picture), your stories and pages, and your model and reader preferences.</Section>
       <Section title="What KomaGen collects">Nothing. The app has no server of its own.</Section>
-      <Section title="Removing your data">Delete stories in the Library, use Start Over to clear your hero, or clear this site’s data in your browser to remove everything.</Section>
+      <Section title="Removing your data">Your hero, photo and story draft clear automatically once a comic is saved. Delete stories in the Library, use Start Over to clear a hero early, or clear this site’s data in your browser to remove everything.</Section>
       <p>
         Google handles what you send under the{' '}
         <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="text-[#c4b5fd] underline">Gemini API terms</a>.
       </p>
     </>
+  );
+}
+
+const UPDATE_STATUS = {
+  checking: 'Checking…',
+  current: 'KomaGen is up to date.',
+  ready: 'Update ready.',
+  offline: 'You’re offline. Connect to check for updates.',
+  error: 'Couldn’t check. Try again later.',
+  unavailable: 'Update checks aren’t available here.',
+};
+
+function UpdateCheck() {
+  const ready = useSyncExternalStore(subscribe, isUpdateReady);
+  const [result, setResult] = useState('');
+  const status = ready ? 'ready' : result;
+  const check = async () => {
+    setResult('checking');
+    setResult(await checkForUpdate());
+  };
+
+  return (
+    <div className="space-y-2">
+      <button type="button" disabled={status === 'checking'} onClick={ready ? reloadNow : check} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-semibold disabled:opacity-50">
+        {ready ? 'Reload' : 'Check for updates'}
+      </button>
+      <p role="status">{UPDATE_STATUS[status]}</p>
+    </div>
   );
 }
 
@@ -43,6 +73,7 @@ export function AboutInfo() {
         {IS_BETA && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">Beta</span>}
       </Section>
       <Section title="Release date">{RELEASE_DATE}</Section>
+      <UpdateCheck />
       <Section title="What it does">Create a hero, write a story and turn it into manga pages using Google’s Gemini AI.</Section>
       <Section title="Licence">Open source under the MIT Licence. No warranty. Not affiliated with Google.</Section>
     </>

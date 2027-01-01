@@ -14,7 +14,7 @@ export default function StepInput() {
             Paint the vibe, hair, outfit, and gear.
           </p>
         </div>
-        <textarea id="heroDesc" rows={3} className="w-full bg-black/40 border border-white/15 rounded-2xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C5CFC] resize-none" defaultValue={"Silver bob-cut hair, glowing blue visor, dark techwear jacket with red accents"} />
+        <textarea id="heroDesc" rows={3} className="w-full bg-black/40 border border-white/15 rounded-2xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C5CFC] resize-none" placeholder="e.g. Silver bob-cut hair, glowing blue visor, dark techwear jacket" />
         <button type="button" onClick={(event) => { runHeroGeneration('text'); }} id="genHeroBtn" className="pill-btn w-full py-3.5 bg-[#7C5CFC] hover:bg-[#6B48F5] text-white text-sm font-semibold shadow-lg shadow-[#7C5CFC]/25 flex items-center justify-center gap-2">
           <i data-lucide="sparkles" className="w-4 h-4" />
           <span>

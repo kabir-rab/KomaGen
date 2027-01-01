@@ -2,6 +2,9 @@ import { requestUploadConsent } from './uiEvents.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
 import { renderHero } from './avatar.js';
+import { persistHero } from './storage.js';
+
+export const UPLOAD_PROMPT = 'Drop a photo or tap below to enter dual-frame preview.';
 
 export function setHeroCreationMode(mode) {
   state.heroCreationMode = mode === 'text' ? 'text' : 'photo';
@@ -33,14 +36,20 @@ export function triggerHeroUpload() {
 export function clearOriginalRef() {
   if (!state.hero) return;
   state.hero.originalImage = null;
-  localStorage.setItem('komagen_hero', JSON.stringify(state.hero));
+  // Undo must not bring the removed photo back.
+  state.heroHistory = state.heroHistory.map((h) => ({ ...h, originalImage: null }));
+  const input = document.getElementById('heroUploadInput');
+  if (input) input.value = '';
+  const status = document.getElementById('uploadStatusText');
+  if (status) status.textContent = UPLOAD_PROMPT;
+  persistHero();
   renderHero();
 }
 
 export function undoHeroEdit() {
   if (!state.heroHistory.length) return;
   state.hero = state.heroHistory.pop();
-  localStorage.setItem('komagen_hero', JSON.stringify(state.hero));
+  persistHero();
   renderHero();
   addLog('info', 'Hero', 'Reverted to previous character version.');
 }

@@ -1,3 +1,6 @@
+import LoadingScreen from './components/layout/LoadingScreen.jsx';
+import UpdateBanner from './components/layout/UpdateBanner.jsx';
+import InstallHint from './components/layout/InstallHint.jsx';
 import UploadConsent from './components/modals/UploadConsent.jsx';
 import KeyGate from './components/layout/KeyGate.jsx';
 import { useEffect } from 'react';
@@ -22,7 +25,11 @@ export default function App() {
   }, []);
 
   return (
-    <KeyGate>
+    <>
+      <LoadingScreen />
+      <UpdateBanner />
+      <InstallHint />
+      <KeyGate>
       <UploadConsent />
       <StorageBanner />
       <SafetyBanner />
@@ -37,6 +44,7 @@ export default function App() {
       <ExtractModal />
       <SettingsModal />
       <ConsoleDrawer />
-    </KeyGate>
+      </KeyGate>
+    </>
   );
 }

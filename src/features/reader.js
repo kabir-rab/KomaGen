@@ -1,3 +1,4 @@
+import { syncRtlUI } from './settings.js';
 import { stampPage } from './watermark.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
@@ -180,7 +181,7 @@ export function goToReaderSlide(idx, animate = true) {
 }
 
 export function readerNext() {
-  if (state.isRTL && state.readerSlide > 0 && state.readerSlide < getTotalSlides() - 1) {
+  if (state.readerRTL && state.readerSlide > 0 && state.readerSlide < getTotalSlides() - 1) {
     goToReaderSlide(state.readerSlide - 1);
   } else {
     goToReaderSlide(state.readerSlide + 1);
@@ -188,7 +189,7 @@ export function readerNext() {
 }
 
 export function readerPrev() {
-  if (state.isRTL && state.readerSlide > 0 && state.readerSlide < getTotalSlides() - 1) {
+  if (state.readerRTL && state.readerSlide > 0 && state.readerSlide < getTotalSlides() - 1) {
     goToReaderSlide(state.readerSlide + 1);
   } else {
     goToReaderSlide(state.readerSlide - 1);
@@ -222,6 +223,11 @@ export function renderReader() {
   document.getElementById('readerEmpty').classList.toggle('hidden', hasStory);
   document.getElementById('readerViewport').classList.toggle('hidden', !hasStory);
   if (!hasStory) return;
+  if (state.directionFor !== state.activeStory) {
+    state.directionFor = state.activeStory;
+    state.readerRTL = Boolean(state.activeStory.isRTL);
+    syncRtlUI();
+  }
   buildReaderSlides();
   goToReaderSlide(state.readerSlide || 0, false);
 }

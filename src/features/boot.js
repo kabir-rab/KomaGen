@@ -2,9 +2,9 @@
 import { addLog, renderLogs } from './console.js';
 import { refreshIcons } from './gates.js';
 import { closeLightbox } from './lightbox.js';
-import { state } from './state.js';
+import { defaultHeroTraits, state, untouchedHeroTraits } from './state.js';
 import { applyActiveSlideZoom, clampPan, exitReaderFullscreen, getTotalSlides, goToReaderSlide, resetZoom, syncFullscreenUI, toggleReaderFullscreen, toggleReaderOverlayUI } from './reader.js';
-import { idbGet, updateStorageMeter } from './storage.js';
+import { idbGet, idbSet, updateStorageMeter } from './storage.js';
 import { renderSelectors, syncRtlUI } from './settings.js';
 import { renderHero, setHeroStep } from './avatar.js';
 import { renderLibrary } from './library.js';
@@ -27,11 +27,44 @@ import * as comicModule from './comic.js';
 import * as libraryModule from './library.js';
 import * as readerModule from './reader.js';
 import * as exporterModule from './exporter.js';
+import * as heroResetModule from './heroReset.js';
 
 // Markup generated at runtime (library cards, reader slides) calls these by name.
-Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule);
+Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule, heroResetModule);
 
 let started = false;
+
+/**
+ * IndexedDB is the only store for the hero: null means cleared, undefined means never saved.
+ * Only in the latter case is a hero that an older version left in localStorage moved across.
+ */
+async function loadHero() {
+  const saved = await idbGet('hero');
+  if (saved !== undefined) {
+    localStorage.removeItem('komagen_hero');
+    return saved;
+  }
+  let legacy = null;
+  try {
+    legacy = JSON.parse(localStorage.getItem('komagen_hero'));
+  } catch (_) {}
+  try {
+    if (legacy) await idbSet('hero', legacy);
+    localStorage.removeItem('komagen_hero');
+  } catch (e) {
+    addLog('warn', 'Storage', 'Could not migrate the saved hero: ' + e.message);
+  }
+  return legacy || undefined;
+}
+
+/** Puts the saved hero's text back into the form; a cleared hero leaves it blank. */
+function fillHeroFields(hero) {
+  if (hero === undefined) return;
+  const name = document.getElementById('heroName');
+  const desc = document.getElementById('heroDesc');
+  if (name && !name.value) name.value = hero?.name || '';
+  if (desc) desc.value = hero?.description || '';
+}
 
 /** Wires global listeners and restores saved data once the UI is mounted. */
 export function boot() {
@@ -235,9 +268,12 @@ export function boot() {
     // Init (hydrate maximum storage via IndexedDB)
     (async function initStorage() {
       try {
-        const dbHero = await idbGet('hero');
+        const hero = await loadHero();
+        state.hero = hero || null;
+        fillHeroFields(hero);
+      } catch (_) {}
+      try {
         const dbStories = await idbGet('stories');
-        if (dbHero) state.hero = dbHero;
         if (Array.isArray(dbStories)) state.stories = dbStories;
       } catch (_) {}
       renderSelectors();
@@ -249,22 +285,10 @@ export function boot() {
       await updateStorageMeter();
     })();
     // ==================== v15 5-STEP HERO ONBOARDING LOGIC ====================
-    state.heroTraits = {
-      hairStyle: 'bob',
-      hairColor: '#E2E8F0',
-      skinColor: '#FDE2D2',
-      outfit: 'techwear',
-      accessory: true,
-      seed: 0
-    };
+    state.heroTraits = defaultHeroTraits();
     state.heroHasGenerated = false;
     state.heroStep = 1;
-    state.heroTraitsTouched = {
-      hairStyle: false,
-      hairColor: false,
-      skinColor: false,
-      outfit: false
-    };
+    state.heroTraitsTouched = untouchedHeroTraits();
     // Initialize directly into Step 1 of the new flow
     setTimeout(() => setHeroStep(1), 0);
 }
