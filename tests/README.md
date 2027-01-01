@@ -1,0 +1,42 @@
+# Tests
+
+Nothing here needs a real API key. Google is replaced by a stand-in, so no test costs money.
+
+| Kind | Where | What it does |
+|---|---|---|
+| Checks | `scripts/check-version.mjs`, `scripts/spec-appendix.mjs --check` | The version matches everywhere; SPEC.md matches the code |
+| Browser tests | `tests/*.test.mjs` | Use the built app in headless Chromium |
+
+## Set up once
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+```
+
+## Run
+
+```bash
+npm run check                 # the checks
+npm test                      # build, then every browser test
+npm run build && node --test tests/updates.test.mjs   # one file
+```
+
+## What is covered
+
+| File | Covers |
+|---|---|
+| `key.test.mjs` | Lock screen, rejected key, key not stored as plain text |
+| `cycle.test.mjs` | Create a comic, fresh start, failed generation and save, PDF export and import |
+| `hero.test.mjs` | Photo upload, likeness rules, removed photo stays removed |
+| `install.test.mjs` | Install arrow and installed app |
+| `updates.test.mjs` | New build applied when idle, held while busy, offline start |
+
+## Not covered
+Real Gemini output, real phones and iPad, Safari, and how things look. Check those by hand after a release.
+
+## On GitHub
+**Tests** runs on every `v*` branch and pull request to `main`, and again before each publish.
+
+## Add a test
+Create `tests/name.test.mjs`. `openApp()` from `helpers/app.mjs` serves the built app and returns the page; `unlock()`, `makeHero()` and `draftStory()` get you to the part you want. Always call `close()`.
