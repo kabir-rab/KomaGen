@@ -16,8 +16,8 @@ export async function clearHero() {
   state.heroHasGenerated = false;
   state.heroCreationMode = 'text';
   state.heroStep = 1;
-  state.keepRealistic = false;
-  try { localStorage.setItem('komagen_keep_realistic', 'false'); } catch { /* optional preference */ }
+  state.keepRealistic = true;
+  try { localStorage.removeItem('komagen_keep_realistic_v2'); } catch { /* optional preference */ }
 
   for (const id of ['heroName', 'heroDesc', 'heroEditPrompt', 'heroUploadInput']) {
     const el = byId(id);

@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.31.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.32.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -40,7 +40,7 @@ A preview stage sits above. A restart button asks, then clears the hero.
 
 1. **Name.** Empty field. Live safety status ("Safe name" or "Flagged"); nothing shown when empty. **Next** or Enter; an empty name says "Please enter a character name". Trim, remove `<>`, at most 32 characters.
 2. **Creation mode.** **Text to Character** or **Upload Image**.
-3. **Text:** description box (empty, with an example placeholder) and **Generate**. **Photo:** drop zone or tap, upload status line, **Keep realistic features** switch (off by default), clear-photo button, **Generate**.
+3. **Text:** description box (empty, with an example placeholder) and **Generate**. **Photo:** drop zone or tap, upload status line, **Keep realistic features** switch (on by default; a choice lasts until the next fresh start), clear-photo button, **Generate**.
 4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**.
 5. **Finalise.** **Download / Save** (watermarked PNG), **Tweak More**, **Start Story**, **Start Over**.
 
@@ -114,7 +114,7 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 | same | `stories` | `[{title, isRTL, pages[], pageLayouts[], imported?, watermarked?}]` |
 | IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
-| `localStorage` | `komagen_keep_realistic`, `komagen_print_quality`, `komagen_reader_controls` | Preferences |
+| `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
 
