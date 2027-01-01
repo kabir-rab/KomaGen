@@ -85,9 +85,10 @@ test('a PDF is a 6 × 9 in book, and importing it removes the margin again', asy
     await seed(page, { title: 'Red Book', isRTL: true, pages, pageLayouts: [] });
 
     const pdf = await exportFirst(page);
-    assert.deepEqual(pageSizes(pdf), [[432, 648], [432, 648]]);
-    assert.match(pdf.toString('latin1'), /komagen:wm komagen:book komagen:rtl/);
-    const [portrait, landscape] = placements(pdf);
+    // The title page, then the two story pages.
+    assert.deepEqual(pageSizes(pdf), [[432, 648], [432, 648], [432, 648]]);
+    assert.match(pdf.toString('latin1'), /komagen:wm komagen:book komagen:cover komagen:rtl/);
+    const [, portrait, landscape] = placements(pdf);
     [396, 594, 18, 27].forEach((v, i) => close(portrait[i], v));
     // A landscape page keeps its shape, centred in the same box.
     [396, 264, 18, 192].forEach((v, i) => close(landscape[i], v));
@@ -103,7 +104,7 @@ test('a PDF is a 6 × 9 in book, and importing it removes the margin again', asy
 
     // Round again: still the same size, so no second margin.
     const again = await exportFirst(page);
-    [396, 594, 18, 27].forEach((v, i) => close(placements(again)[0][i], v));
+    [396, 594, 18, 27].forEach((v, i) => close(placements(again)[1][i], v));
     const twice = await importFile(page, again, 3);
     const repeat = await inspect(page, twice.pages[0]);
     assert.deepEqual([repeat.width, repeat.height, repeat.whiteCorners], [first.width, first.height, 0]);

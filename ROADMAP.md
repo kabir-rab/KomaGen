@@ -10,7 +10,7 @@ What the app does today is in [SPEC.md](SPEC.md).
 
 ## App
 - **Move screens to React state**, one at a time, starting with the hero steps.
-- **Combine several comics into one book**, with a cover, to meet printers' minimum page counts.
+- **Combine several comics into one book**, to meet printers' minimum page counts.
 - **A smaller first download**, by splitting the main script.
 - **Bundle the fonts**, so the app looks the same offline.
 

@@ -16,6 +16,7 @@ import { compressDataUrl, persistStories } from './storage.js';
 import { renderLibrary } from './library.js';
 import { renderReader } from './reader.js';
 import { switchTab } from './ui.js';
+import { createCoverArt } from './coverArt.js';
 
 export const PAGE_LAYOUT_ARCHETYPES = [
   { id: 'splash_opener', label: 'Full-Bleed Splash Opener', grid: '1 giant hero establishing panel + 1 narrow bottom caption strip', gutters: 'thin edge bleed' },
@@ -91,7 +92,7 @@ export function renderScenePreview() {
 }
 
 // The shapes of request to try, best first. The last one is the plain request, with no page settings.
-function pageConfigs(print) {
+export function pageConfigs(print) {
   const plain = { responseModalities: ['TEXT', 'IMAGE'] };
   const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
   return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
@@ -99,7 +100,7 @@ function pageConfigs(print) {
 
 // Steps down to a simpler request when Google calls this one invalid (HTTP 400), and drops
 // the refused ones from `configs` so later pages start with what worked.
-async function requestPage(parts, configs, label) {
+export async function requestPage(parts, configs, label) {
   for (let i = 0; ; i++) {
     let badKey = false;
     const onKey = () => { badKey = true; };
@@ -116,6 +117,15 @@ async function requestPage(parts, configs, label) {
       window.removeEventListener(KEY_EVENT, onKey);
     }
   }
+}
+
+// The pictures of the hero that every drawing of them is sent with.
+export function heroReferences() {
+  const parts = [];
+  const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
+  if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
+  if (state.hero?.keepRealistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
+  return parts;
 }
 
 export async function renderComicPages() {
@@ -146,12 +156,9 @@ export async function renderComicPages() {
       usedLayouts.add(arch.id);
       pageLayouts.push(arch.label);
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
-      const parts = [];
+      const parts = heroReferences();
       const realistic = Boolean(state.hero?.keepRealistic);
-      const addRef = (label, url) => parts.push({ text: label }, { inlineData: parseDataUrl(url) });
-      if (state.hero?.image) addRef('Character sheet of the hero:', state.hero.image);
-      if (realistic && state.hero.originalImage) addRef('Real photo of the hero (likeness only, ignore its background):', state.hero.originalImage);
-      if (prevImg) addRef('Previous page (story continuity only, not a likeness source):', prevImg);
+      if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeTitle = cleanPromptForSafety(script.title || 'Untitled Manga', 'Comic title').cleaned;
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
@@ -168,6 +175,10 @@ export async function renderComicPages() {
     }
 
     const newStory = { title: script.title || 'Untitled Manga', isRTL: state.isRTL, pages, pageLayouts };
+    // Made while the hero is still here. Without art, the title page is drawn over page 1.
+    btn.textContent = 'Drawing the title page...';
+    const art = await createCoverArt({ title: newStory.title, synopsis: script.synopsis || '', styleId: state.styleId, genreId: state.genreId, print });
+    newStory.cover = { art, seed: crypto.getRandomValues(new Uint32Array(1))[0], styleId: state.styleId, hero: state.hero?.name || '' };
     state.stories.unshift(newStory);
     const saved = await persistStories();
     state.activeStory = newStory;
