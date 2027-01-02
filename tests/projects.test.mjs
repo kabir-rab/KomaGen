@@ -27,6 +27,7 @@ test('a project is saved as you go and comes back after a reload', async () => {
   try {
     await unlock(page);
     await page.click('#newProjectBtn');
+    await page.waitForSelector('#tab-hero:not(.hidden)');
     await makeHero(page);
     await draftStory(page);
     await wait(1300);
@@ -46,7 +47,7 @@ test('a project is saved as you go and comes back after a reload', async () => {
     await page.click('#projectBar [data-screen="hero"]');
     assert.ok(await page.isVisible('#heroPreviewImg'));
     await page.getByRole('button', { name: 'Back to project' }).click();
-    assert.ok(await page.isVisible('#closeProjectBtn'));
+    await page.waitForSelector('#closeProjectBtn');
 
     // Pictures are files, not text.
     const [record] = await savedProjects(page);
@@ -76,6 +77,7 @@ test('projects stay separate, and can be renamed, duplicated and deleted', async
   try {
     await unlock(page);
     await page.click('#newProjectBtn');
+    await page.waitForSelector('#tab-hero:not(.hidden)');
     await makeHero(page, 'Ren');
     await draftStory(page);
     await page.click('#genComicBtn');
@@ -85,6 +87,7 @@ test('projects stay separate, and can be renamed, duplicated and deleted', async
     await page.click('#closeProjectBtn');
 
     await page.click('#newProjectBtn');
+    await page.waitForSelector('#tab-hero:not(.hidden)');
     assert.deepEqual(await values(page), ['', '']);
     await makeHero(page, 'Mika');
     await home(page);
@@ -117,6 +120,7 @@ test('projects stay separate, and can be renamed, duplicated and deleted', async
 
     // A project nothing was put into is not kept.
     await page.click('#newProjectBtn');
+    await page.waitForSelector('#tab-hero:not(.hidden)');
     await page.waitForSelector('#tab-hero:not(.hidden)');
     await home(page);
     await page.click('#closeProjectBtn');

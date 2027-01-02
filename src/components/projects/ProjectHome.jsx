@@ -5,6 +5,7 @@ import { switchTab } from '../../features/ui.js';
 import { openLightbox } from '../../features/lightbox.js';
 import { openStory } from '../../features/library.js';
 import PhotoViewer from './PhotoViewer.jsx';
+import ProjectTitle from './ProjectTitle.jsx';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -57,10 +58,7 @@ export default function ProjectHome({ onBack, onRename }) {
   return (
     <>
       <button type="button" id="closeProjectBtn" onClick={onBack} className="text-xs text-[#c4b5fd] hover:text-white py-1">‹ Projects</button>
-      <div className="flex items-center gap-2">
-        <h2 className="min-w-0 truncate text-lg font-semibold text-white">{projectName(record)}</h2>
-        <button type="button" onClick={onRename} aria-label="Rename project" className="shrink-0 text-xs text-zinc-400 hover:text-white underline">Rename</button>
-      </div>
+      <ProjectTitle as="h2" name={projectName(record)} size="text-lg" onEdit={onRename} />
 
       <Section id="hero" step={1} title="Hero" status={heroStatus(hero, heroName)} action="Edit" onAction={() => switchTab('hero')}>
         {(hero?.image || hero?.originalImage) && (

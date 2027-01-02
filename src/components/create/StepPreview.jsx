@@ -52,7 +52,7 @@ export default function StepPreview() {
         <h3 className="text-sm font-semibold text-white">
           {"Scene & Panel Script Preview"}
         </h3>
-        <button onClick={(event) => { setStoryStep(2); }} className="text-xs text-[#c4b5fd] hover:text-white">
+        <button onClick={(event) => { setStoryStep(1); }} className="text-xs text-[#c4b5fd] hover:text-white">
           Edit Plot
         </button>
       </div>

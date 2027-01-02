@@ -56,6 +56,9 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `updates.test.mjs` | New build applied when idle, held while busy, offline start |
 | `install.test.mjs` | Install arrow and installed app |
 | `safety.test.mjs` | Word filter catches listed terms and disguises and leaves innocent words alone |
+| `settingsKey.test.mjs` | A new key in Settings is checked before it replaces the old one |
+| `keepScenes.test.mjs` | Asks before replacing scenes; older saved projects keep theirs |
+| `projectName.test.mjs` | Renaming a project by its name or pencil, new projects included |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

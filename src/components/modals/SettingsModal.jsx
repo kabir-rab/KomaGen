@@ -39,11 +39,12 @@ export default function SettingsModal() {
             <input id="imageModelInput" type="text" placeholder="gemini-nano-banana-3" className="w-full mt-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:border-[#7C5CFC]" />
           </div>
         </div>
+        <p id="settingsError" role="alert" className="hidden text-xs text-rose-300" />
         <div className="flex justify-end gap-2">
           <button onClick={(event) => { closeSettings(); }} className="px-4 py-2 text-xs text-zinc-400">
             Cancel
           </button>
-          <button onClick={(event) => { saveSettings(); }} className="px-4 py-2 text-xs font-semibold bg-[#7C5CFC] text-white rounded-xl">
+          <button id="settingsSaveBtn" onClick={(event) => { saveSettings(); }} className="px-4 py-2 text-xs font-semibold bg-[#7C5CFC] text-white rounded-xl disabled:opacity-50">
             Save Settings
           </button>
         </div>

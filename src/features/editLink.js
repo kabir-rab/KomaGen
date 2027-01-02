@@ -1,7 +1,7 @@
 // Opening a character's edit screen from the story, and coming back.
 import { TAB_EVENT, switchTab } from './ui.js';
-import { setHeroStep } from './avatar.js';
-import { hasHeroBase } from './gates.js';
+import { goToHeroStep } from './avatar.js';
+import { hasValidHeroName } from './gates.js';
 
 /** Asks the Cast screen to open its editor; the detail is { id }, null for a new character. */
 export const EDIT_CHARACTER_EVENT = 'komagen:edit-character';
@@ -14,8 +14,12 @@ function setFromStory(value) {
   listeners.forEach((listener) => listener());
 }
 
-// Any change of tab, closing the project included, ends the visit.
-window.addEventListener(TAB_EVENT, () => setFromStory(false));
+// Any change of tab, closing the project included, ends the visit. Every way onto the Hero screen opens the
+// hero: a named one on Mode, otherwise on Name. Nothing drawn or uploaded is touched.
+window.addEventListener(TAB_EVENT, ({ detail }) => {
+  setFromStory(false);
+  if (detail === 'hero') goToHeroStep(hasValidHeroName() ? 2 : 1);
+});
 
 export const openedFromStory = () => fromStory;
 
@@ -41,11 +45,8 @@ export function editCharacter(id) { if (id) openCharacter(id); }
 /** Opens the editor on a character who does not exist yet. */
 export function newCharacter() { openCharacter(null); }
 
-/** Opens the hero's editor: a drawn hero where changes are made, otherwise where it was left. */
-export function editHero() {
-  visit('hero');
-  if (hasHeroBase()) setHeroStep(4);
-}
+/** Opens the hero's editor. */
+export function editHero() { visit('hero'); }
 
 /** The Story screen keeps the step it was on. */
 export const backToStory = () => switchTab('create');

@@ -61,7 +61,12 @@ test('hero: every step can be gone back to and redone, and nothing is lost until
     assert.deepEqual(await enabled(page, 'heroDot'), [true, true, true, false]);
     assert.ok((await page.locator('#heroDot1').boundingBox()).height >= 48);
 
-    await makeHero(page);
+    await page.click('#heroDot2');
+    await page.click('#modeOptB');
+    await page.fill('#heroDesc', 'red coat');
+    await page.click('#genHeroBtn');
+    await page.waitForSelector('#hero-step-4:not(.hidden)');
+    await idle(page);
     const first = (await hero(page)).image;
     assert.equal(await current(page, 'heroDot'), 4);
     assert.equal(await backText(page, '#hero-step-4'), '← Back to Create');
@@ -215,6 +220,7 @@ test('supporting character: every step can be gone back to and redone, and a red
     await openProjectCard(page);
     await page.evaluate(() => window.switchTab('cast'));
     await page.click('#castList [data-edit]');
+    await page.click('#castDot4');
     await page.click('#castUndoBtn');
     assert.equal((await member(page)).portrait, changed);
     assert.deepEqual((await member(page)).changes, ['a hat']);

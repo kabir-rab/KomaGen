@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.51.** Beta: expect some rough edges.
+**Version 1.0.0-beta.52.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -40,12 +40,12 @@ The screenshots use made-up, drawn sample characters.
 ### 1. Add your key
 <img src="public/guide/1-key.jpg" alt="The screen for adding your Gemini API key" width="260">
 
-Paste your Gemini API key and tap **Save and continue**. See [Getting your own API key](#getting-your-own-api-key). You can change it later from the settings cog, under **API key and models**.
+Paste your Gemini API key and tap **Save and continue**. See [Getting your own API key](#getting-your-own-api-key). You can change it later from the settings cog, under **API key and models**. A new key is checked with Google before it is saved; if it doesn’t work, your old key is kept.
 
 ### 2. Start a project
 <img src="public/guide/2-project.jpg" alt="The list of projects" width="260">
 
-Tap **+ New project**. A project keeps its hero, supporting cast, story and comics, and saves as you go. Use **⋯** to rename, duplicate or delete it. Deleting a project leaves its comics in the Library. A hero saved in an early version of KomaGen is copied into your first project.
+Tap **+ New project**. A project keeps its hero, supporting cast, story and comics, and saves as you go. Tap a project’s name, or the pencil beside it, to rename it. Use **⋯** in the list to rename, duplicate or delete it. Deleting a project leaves its comics in the Library. A hero saved in an early version of KomaGen is copied into your first project.
 
 Inside a project, move between **Hero**, **Cast** and **Story** at the top.
 
@@ -57,7 +57,7 @@ Inside a project, move between **Hero**, **Cast** and **Story** at the top.
 3. Describe your hero, or add a picture, then tap **Generate**. **Keep realistic features** (on to start with) keeps your face, body shape, beard and hairstyle from a photo.
 4. Pick a hairstyle, outfit or colour, or type a change, then tap **Apply Changes / Regenerate**. Only what you ask for is changed, and **Undo last change** takes you back. Some hairstyles add hair.
 
-Tap a step in the bar at the top, or **Back**, to go back. Nothing changes until you generate or apply a change.
+Opening a character takes you to **Mode**, or **Name** if they don’t have one yet. Your picture and drawing are kept. Tap a step in the bar at the top, such as **Customise**, or **Back**, to move between steps. Nothing changes until you generate or apply a change.
 
 ### 4. Add a supporting cast (optional)
 <img src="public/guide/4-cast.jpg" alt="The supporting cast, with a cat and a villain" width="260">
@@ -105,7 +105,7 @@ Open **Story**, go to **3. Scenes**, make your changes, then tap the **Redraw �
 
 - A new title costs nothing.
 - Changing the hero's drawing, art style, genre, reading direction or print quality means drawing every page again.
-- If you change the summary, who is in the story, a character's role, your hero's name, the page count, genre, art style or reading direction, create the scenes again first. This replaces your page edits.
+- If you change the summary, who is in the story, a character's role, your hero's name, the page count or genre, create the scenes again first. KomaGen asks before replacing them, because your page edits would be lost. Changing the art style or reading direction keeps your scenes.
 - **Redraw title page** redraws only the cover.
 - Comics made before projects can't be partly redrawn.
 
