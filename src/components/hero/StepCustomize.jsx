@@ -1,5 +1,6 @@
-import { updateHeroTrait, onHeroEditPromptInput, resetHeroPicks, runHeroGeneration, setHeroStep } from '../../features/avatar.js';
+import { updateHeroTrait, onHeroEditPromptInput, resetHeroPicks, runHeroGeneration, setHeroStep, goToHeroStep } from '../../features/avatar.js';
 import { undoHeroEdit } from '../../features/hero.js';
+import { BackStep } from '../shared/StepBar.jsx';
 import LookControls from '../shared/LookControls.jsx';
 
 export default function StepCustomize() {
@@ -19,6 +20,7 @@ export default function StepCustomize() {
         <button type="button" onClick={(event) => { setHeroStep(5); }} className="pill-btn w-full py-2.5 bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold">
           {" Finalize Character "}
         </button>
+        <BackStep step={4} onClick={() => goToHeroStep(3)} />
       </div>
     </div>
   );

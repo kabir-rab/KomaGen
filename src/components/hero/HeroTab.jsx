@@ -1,4 +1,5 @@
-import { resetHero, setHeroStep } from '../../features/avatar.js';
+import { resetHero } from '../../features/avatar.js';
+import HeroStepBar from './HeroStepBar.jsx';
 import AvatarStage from './AvatarStage.jsx';
 import StepName from './StepName.jsx';
 import StepMode from './StepMode.jsx';
@@ -14,8 +15,9 @@ export default function HeroTab() {
     <section id="tab-hero" className="hidden flex flex-col items-center justify-center py-2">
       {fromStory && <div className="w-full mb-3"><BackToStory id="heroStoryBackBtn" onClick={backToStory} /></div>}
       <div className="hero-card w-full max-w-md mx-auto p-6 space-y-5 relative overflow-hidden">
-        <div className="flex items-center justify-between">
-          <span id="heroFlowSubtitle" className="text-[11px] font-medium text-zinc-400">
+        <HeroStepBar />
+        <div className="flex items-center justify-end !mt-2">
+          <span id="heroFlowSubtitle" className="sr-only">
             Step 1 of 5 · Choose a Name
           </span>
           <button type="button" onClick={(event) => { resetHero(); }} title="Reset Hero" aria-label="Reset Hero" className="w-7 h-7 rounded-full bg-white/5 hover:bg-rose-500/20 border border-white/10 text-zinc-400 hover:text-rose-300 transition flex items-center justify-center">
@@ -43,13 +45,6 @@ export default function HeroTab() {
         <StepInput />
         <StepCustomize />
         <StepFinalize />
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <button type="button" className="hero-dot active" id="heroDot1" onClick={(event) => { setHeroStep(1); }} aria-label="Step 1" />
-          <button type="button" className="hero-dot" id="heroDot2" onClick={(event) => { setHeroStep(2); }} aria-label="Step 2" />
-          <button type="button" className="hero-dot" id="heroDot3" onClick={(event) => { setHeroStep(3); }} aria-label="Step 3" />
-          <button type="button" className="hero-dot" id="heroDot4" onClick={(event) => { setHeroStep(4); }} aria-label="Step 4" />
-          <button type="button" className="hero-dot" id="heroDot5" onClick={(event) => { setHeroStep(5); }} aria-label="Step 5" />
-        </div>
       </div>
     </section>
   );

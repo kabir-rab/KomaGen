@@ -8,6 +8,7 @@ import { parseDataUrl } from './hero.js';
 import { callGemini } from './api.js';
 import { compressDataUrl, persistHero } from './storage.js';
 import { addLog } from './console.js';
+import { MAX_UNDO } from './castStore.js';
 
 function mergeChanges(before = {}, now) {
   const custom = [...(before.custom || []), ...(now.custom || [])];
@@ -20,7 +21,7 @@ export async function generateHero(mode) {
   const btn = isPhoto ? document.getElementById('convertPhotoBtn')
     : isEdit ? document.getElementById('applyEditBtn')
     : document.getElementById('genHeroBtn');
-  const origText = btn.textContent;
+  const label = [...btn.childNodes];
   btn.textContent = isPhoto ? 'Converting...' : isEdit ? 'Applying...' : 'Generating...';
   btn.disabled = true;
   showLoaderOverlay(isPhoto ? 'Converting Photo to Hero' : isEdit ? 'Customizing Hero' : 'Generating Your Hero');
@@ -66,7 +67,10 @@ export async function generateHero(mode) {
     // A new conversion or text hero starts with no changes; an edit adds to what is already there.
     const changes = isEdit ? mergeChanges(state.hero?.changes, now) : null;
     // The drawn placeholder shown while picking presets is not part of the version to restore.
-    if (state.hero?.image) state.heroHistory.push({ ...state.hero, isSvgPreview: false });
+    if (state.hero?.image) {
+      const { originalImage, ...drawing } = state.hero;
+      state.heroHistory = [...state.heroHistory, { ...drawing, isSvgPreview: false }].slice(-MAX_UNDO);
+    }
     state.hero = {
       name,
       description: isEdit ? `${desc}; edited: ${editText}` : desc,
@@ -88,7 +92,7 @@ export async function generateHero(mode) {
     return false;
   } finally {
     hideLoaderOverlay();
-    btn.textContent = origText;
+    btn.replaceChildren(...label);
     btn.disabled = false;
   }
 }

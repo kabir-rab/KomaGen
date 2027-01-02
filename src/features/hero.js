@@ -33,11 +33,15 @@ export function triggerHeroUpload() {
   });
 }
 
+/** A drawing whose photo has since gone or changed: what was asked of it against that photo no longer holds. */
+export function withoutPhoto({ changes, ...drawing }) {
+  return { ...drawing, keepRealistic: false };
+}
+
 export function clearOriginalRef() {
   if (!state.hero) return;
   state.hero.originalImage = null;
-  // Undo must not bring the removed photo back.
-  state.heroHistory = state.heroHistory.map((h) => ({ ...h, originalImage: null }));
+  state.heroHistory = state.heroHistory.map(withoutPhoto);
   const input = document.getElementById('heroUploadInput');
   if (input) input.value = '';
   const status = document.getElementById('uploadStatusText');
@@ -48,7 +52,10 @@ export function clearOriginalRef() {
 
 export function undoHeroEdit() {
   if (!state.heroHistory.length) return;
-  state.hero = state.heroHistory.pop();
+  // Only the drawing goes back. The name and the photo are as they are now, so a removed photo stays removed.
+  const { name, originalImage = null } = state.hero || {};
+  const before = state.heroHistory.pop();
+  state.hero = { ...before, name: name || before.name, originalImage };
   persistHero();
   renderHero();
   addLog('info', 'Hero', 'Reverted to previous character version.');

@@ -314,7 +314,8 @@ test('likeness is kept: a locked drawing, described changes, redraw, undo and a 
     const requests = app.gemini.requests.length;
     await page.click('#castUndoBtn');
     assert.deepEqual((await cast(page))[0].changes, ['remove the pet']);
-    assert.equal(await page.locator('#castUndoBtn').count(), 0);
+    // The redraw and the change before it can still be undone.
+    assert.equal((await cast(page))[0].history.length, 2);
     assert.equal(app.gemini.requests.length, requests);
 
     // With likeness off the portrait is outdated: no changes until it is redrawn, and the redraw keeps them.

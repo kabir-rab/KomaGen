@@ -8,10 +8,26 @@ import { compressDataUrl, persistHero } from './storage.js';
 import { addLog } from './console.js';
 import { generateHero } from './generate.js';
 import { clearHero } from './heroReset.js';
+import { withoutPhoto } from './hero.js';
 
 function showNameRequired() {
   const hint = document.getElementById('heroNameHint');
   if (hint) { hint.textContent = 'Please enter a character name.'; hint.classList.remove('hidden'); }
+}
+
+/** The step bar listens for this. */
+export const HERO_RENDER_EVENT = 'komagen:hero-render';
+export const notifyHeroRender = () => window.dispatchEvent(new Event(HERO_RENDER_EVENT));
+
+/** A move made from the step bar or a Back button: a name retyped on step 1 is kept, as with Next. */
+export function goToHeroStep(n) {
+  const name = (document.getElementById('heroName')?.value || '').trim();
+  if (hasValidHeroName() && state.hero?.name !== name) {
+    if (!state.hero) state.hero = { name, description: '', image: null, originalImage: null, sourceLabel: '' };
+    else state.hero.name = name;
+    persistHero();
+  }
+  setHeroStep(n);
 }
 
 export function setHeroStep(n) {
@@ -36,11 +52,6 @@ export function setHeroStep(n) {
   for (let i = 1; i <= 5; i++) {
     const panel = document.getElementById('hero-step-' + i);
     if (panel) panel.classList.toggle('hidden', i !== target);
-    const dot = document.getElementById('heroDot' + i);
-    if (dot) {
-      dot.classList.toggle('active', i === target);
-      dot.classList.toggle('done', i < target);
-    }
   }
 
   const optA = document.getElementById('heroOptionAPanel');
@@ -111,8 +122,17 @@ export function renderHero() {
   if (remBtn) remBtn.classList.toggle('hidden', !hasOrig);
   document.getElementById('undoEditBtn')?.classList.toggle('hidden', !state.heroHistory.length);
 
+  // With a drawing already made, step 3 offers to keep it.
+  const drawn = Boolean(state.hero?.image);
+  document.getElementById('heroKeptWrap')?.classList.toggle('hidden', !drawn);
+  for (const id of ['genHeroBtn', 'convertPhotoBtn']) {
+    const label = document.querySelector(`#${id} span`);
+    if (label) label.textContent = drawn ? 'Generate again (1 image)' : 'Generate';
+  }
+
   updateAvatarStageLayout();
   updateComicGate();
+  notifyHeroRender();
 }
 
 export function handleHeroUpload(e) {
@@ -124,16 +144,26 @@ export function handleHeroUpload(e) {
   reader.onload = async () => {
     const compressed = await compressDataUrl(reader.result, 1024, 0.9);
     const name = (document.getElementById('heroName')?.value || state.hero?.name || '').trim();
-    state.hero = {
-      name,
-      description: document.getElementById('heroDesc')?.value || '',
-      image: null,
-      originalImage: compressed,
-      sourceLabel: 'Photo Uploaded',
-      isSvgPreview: true
-    };
+    const old = state.hero;
+    if (old?.image) {
+      // The drawing is kept until Generate. A different photo is not the one it was drawn from.
+      if (old.originalImage !== compressed) {
+        const drawing = old.originalImage || old.keepRealistic ? withoutPhoto(old) : old;
+        state.hero = { ...drawing, name, originalImage: compressed };
+        if (old.originalImage) state.heroHistory = state.heroHistory.map(withoutPhoto);
+      }
+    } else {
+      state.hero = {
+        name,
+        description: document.getElementById('heroDesc')?.value || '',
+        image: null,
+        originalImage: compressed,
+        sourceLabel: 'Photo Uploaded',
+        isSvgPreview: true
+      };
+    }
     state.heroCreationMode = 'photo';
-    state.heroHasGenerated = false;
+    state.heroHasGenerated = Boolean(state.hero.image);
     await persistHero();
     renderHero();
     addLog('info', 'Upload', `Reference photo loaded into dual-frame left box.`);
@@ -241,8 +271,9 @@ export function confirmHeroNameAndNext() {
 
 export function chooseHeroMode(mode) {
   state.heroCreationMode = mode === 'photo' ? 'photo' : 'text';
-  state.heroHasGenerated = false;
+  state.heroHasGenerated = Boolean(state.hero?.image);
   setHeroStep(3);
+  persistHero();
 }
 
 export function handleHeroDrop(ev) {
