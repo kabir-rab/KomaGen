@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.41.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.42.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -110,7 +110,7 @@ Every new comic has a title page before page 1.
 
 ## 6. Safety
 
-- Scan names, prompts, titles and scripts for bad language, sexual content and gore in several languages (English, Spanish, French, German, Japanese, Korean, Italian, Portuguese, Arabic transliteration). Normalise look-alike characters (`@`→a, `3`→e, `1`→i, `0`→o, `$`→s) and punctuation, and match whole words, or longer words with separators removed. The word lists are in `src/features/safety.js`; a rebuild needs its own equivalent.
+- Scan names, prompts, titles and scripts for bad language, sexual content and gore in several languages (English, Spanish, French, German, Japanese, Korean, Italian, Portuguese, Arabic transliteration). Match whole words only, Unicode-aware and after NFKC normalisation, so words like "Essex" are not flagged; plurals, inflections and compounds are listed explicitly. Catch simple disguises: look-alike characters (`@`/`4`→a, `3`→e, `1`/`!`→i, `0`→o, `5`/`$`→s, `7`→t), punctuation inside a word, and spaces only between single letters (`n u d e`). Never match across ordinary words. Japanese and Chinese terms match anywhere, except inside listed harmless words; short Korean terms have word-start rules. Only the matched text is replaced. The word lists are in `src/features/safety.js`.
 - A flagged name is blocked or replaced with a safe one (Kira, Sora, Ren, Hana, Aoi, Kai). Flagged words in prompts become `[filtered]` with a banner.
 - Every generation prompt also carries the text or image safety guard.
 - The **Safety and privacy** screen covers consent, no images of children, identifying details, responsible use and shared devices.
