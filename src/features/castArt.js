@@ -49,6 +49,10 @@ const pattern = (alias) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(a
 
 /** The members of the cast whom the page's actions and dialogue name. The hero's name never counts for them. */
 export function charactersOnPage(page, cast, heroName = '') {
+  // Once the user has ticked who is in the page (page.who, a list of ids), that is the answer.
+  if (Array.isArray(page?.who)) return cast.filter((c) => page.who.includes(c.id));
+  // The scene writer lists who is in each panel, which catches "the dog" or "she".
+  const listed = new Set((page?.panels || []).flatMap((p) => [p.characters || []].flat()).map((n) => String(n).trim().toLowerCase()));
   let text = (page?.panels || []).map((p) => `${p.action || ''} ${p.dialogue || ''}`).join('\n');
   const names = [heroName, ...cast.map((c) => c.name)].map((name) => (name ? aliases(name) : []));
   const uses = new Map();
@@ -63,7 +67,7 @@ export function charactersOnPage(page, cast, heroName = '') {
   for (const { alias, who } of candidates) {
     text = text.replace(pattern(alias), () => { found.add(who); return '\n'; });
   }
-  return cast.filter((_, i) => found.has(i + 1));
+  return cast.filter((c, i) => found.has(i + 1) || listed.has(c.name.trim().toLowerCase()));
 }
 
 /** Who gets a portrait: those the scenes name, villains first, then allies, then others. */
