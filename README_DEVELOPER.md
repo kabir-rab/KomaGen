@@ -1,6 +1,6 @@
 # KomaGen: developer guide
 
-**Version 1.0.0-beta.44.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
+**Version 1.0.0-beta.45.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
 
 ## Stack
 

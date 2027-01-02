@@ -94,6 +94,31 @@ const SECONDARY = 'w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border bo
 const GENERATE_LABEL = 'Confirm & Generate Comic Pages';
 const images = (n) => (n ? `${n} image${n === 1 ? '' : 's'}` : 'no images');
 
+// The supporting characters a page can be ticked for.
+const namedRows = () => (state.draftScript?.characters?.supporting || []).filter((c) => c.name);
+
+function whoGroup(page, idx, rows) {
+  if (!rows.length) return '';
+  const here = new Set(charactersOnPage(page, rows, state.hero?.name || '').map((c) => c.id));
+  return `
+      <div role="group" aria-label="Who's in page ${escapeHtml(page.page_number)}" class="space-y-1">
+        <div class="text-[11px] font-semibold text-white">Who's in this page</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${rows.map((c) => {
+    const on = here.has(c.id);
+    return `<button type="button" data-who="${escapeHtml(c.id)}" data-who-page="${idx}" aria-pressed="${on}" class="min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs ${on ? 'bg-[#7C5CFC]/25 border-[#7C5CFC] text-white' : 'bg-white/5 border-white/10 text-zinc-400'}"><span aria-hidden="true">${on ? '✓ ' : ''}</span>${escapeHtml(c.name)}</button>`;
+  }).join('')}
+        </div>
+        <div class="text-[10px] text-zinc-500">Ticked characters have their pictures sent with this page.</div>
+      </div>`;
+}
+
+const sentList = (page, open) => (page.sent?.length ? `
+      <details data-sent ${open ? 'open' : ''} class="text-[11px] text-zinc-400">
+        <summary class="cursor-pointer py-2">What was sent</summary>
+        <ul class="list-disc pl-4">${page.sent.map((label) => `<li>${escapeHtml(label)}</li>`).join('')}</ul>
+      </details>` : '');
+
 // The buttons under the scenes: make the comic, or, once there is one, redraw what changed.
 function renderComicActions(plan) {
   const generate = document.getElementById('genComicBtn');
@@ -144,6 +169,8 @@ export function renderScenePreview() {
   const totalPages = state.draftScript.pages.length;
   // Unless everything is drawn again.
   const kept = plan && !plan.reasons.length ? keptLayouts(plan) : null;
+  const rows = namedRows();
+  const unfolded = new Set([...container.querySelectorAll('[data-scene-page]')].filter((el) => el.querySelector('[data-sent][open]')).map((el) => Number(el.dataset.scenePage)));
   container.innerHTML = state.draftScript.pages.map((pg, idx) => {
     pg.dynamicLayout = pickDynamicPageLayout(pg, idx, totalPages, state.genreId, usedLayouts);
     const arch = kept?.[idx] || pg.dynamicLayout;
@@ -158,6 +185,8 @@ export function renderScenePreview() {
       <div class="space-y-1.5">
         ${(pg.panels || []).map(p => (open ? editFields(p) : panelText(p))).join('')}
       </div>
+      ${whoGroup(pg, idx, rows)}
+      ${sentList(pg, unfolded.has(idx))}
       ${open ? `
       <div class="flex gap-2">
         <button type="button" data-cancel-scene class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-300">Cancel</button>
@@ -175,6 +204,17 @@ export function renderScenePreview() {
     for (const [field, value] of Object.entries(values)) row.querySelector(`[data-field="${field}"]`).value = value;
   });
   renderComicActions(plan);
+}
+
+/** Ticks or unticks a supporting character for a page. From then on the ticks say who is in it. */
+export function toggleWho(index, id) {
+  const page = state.draftScript?.pages?.[index];
+  if (!page) return;
+  const ids = charactersOnPage(page, namedRows(), state.hero?.name || '').map((c) => c.id);
+  page.who = ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+  renderScenePreview();
+  [...document.querySelectorAll(`#scenePreviewList [data-who-page="${index}"]`)].find((el) => el.dataset.who === id)?.focus({ preventScroll: true });
+  saveActive();
 }
 
 export function editScene(index) {
@@ -199,7 +239,12 @@ export function saveSceneEdit() {
     return;
   }
   values.forEach((value, i) => {
-    for (const field of Object.keys(labels)) editing.panels[i][field] = cleanPromptForSafety(value[field], labels[field]).cleaned;
+    const panel = editing.panels[i];
+    const words = () => JSON.stringify([panel.action, panel.dialogue].map((v) => String(v || '').trim()));
+    const before = words();
+    for (const field of Object.keys(labels)) panel[field] = cleanPromptForSafety(value[field], labels[field]).cleaned;
+    // The scene writer's list of who is in the panel was for the old words. Ticks (page.who) stay.
+    if (words() !== before) delete panel.characters;
   });
   editing = null;
   // The storyline is untouched, so the scenes stay current.
@@ -273,6 +318,8 @@ async function makeComic(plan) {
     const script = state.draftScript;
     const pages = [];
     const pageLayouts = [];
+    // What each page drawn now was sent, kept on its draft page once every page has come back.
+    const sentFor = new Map();
     const layoutIds = [];
     const usedLayouts = new Set();
     const keptArchs = plan && keptLayouts(plan);
@@ -323,15 +370,33 @@ async function makeComic(plan) {
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
       setLoaderProgress(done++, steps, plan ? `Redrawing page ${idx + 1} (${redraw.indexOf(idx) + 1} of ${redraw.length})` : `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
+      // Short names of the pictures that go with this request.
+      const sent = [];
+      if (state.hero?.image) sent.push('Hero drawing');
+      if (state.hero?.keepRealistic && state.hero.originalImage) sent.push('Hero photo');
       const present = charactersOnPage(p, cast, heroName);
+      let anyLocked = false;
       for (const { id, name } of present) {
-        if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+        const before = sent.length;
+        if (portraits.has(name)) {
+          parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+          sent.push(`${name}: portrait`);
+        }
         // The same member that castRule writes the likeness rules for.
         const member = memberById(id) || castMember(name);
-        if (isLocked(member)) parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
+        if (isLocked(member)) {
+          anyLocked = true;
+          parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
+          sent.push(`${name}: photo`);
+        }
+        if (sent.length === before) sent.push(`${name}: description only`);
       }
       const realistic = Boolean(state.hero?.keepRealistic);
-      if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
+      // Not with a real person or pet on the page: an earlier drawing of them would pull their likeness away.
+      if (prevImg && !anyLocked) {
+        parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
+        sent.push('Previous page');
+      }
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}${x.camera ? ` (${x.camera})` : ''}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
@@ -344,7 +409,9 @@ async function makeComic(plan) {
       // A print page is too big to send back as the continuity reference.
       prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
+      sentFor.set(p, sent);
     }
+    for (const [page, sent] of sentFor) page.sent = sent;
 
     const newStory = { title: comicTitle(), isRTL: state.isRTL, pages, pageLayouts };
     const oldCover = plan?.story.cover;
