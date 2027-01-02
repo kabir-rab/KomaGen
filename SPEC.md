@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.49.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.50.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -45,6 +45,8 @@ The app opens here. **+ New project**; cards newest first (picture, name, hero, 
 Both editors head with **Name · Mode · Create · Customise**; every step the data allows is tappable, and later steps have **Back to …**. Going back changes nothing until **Generate**. With a drawing, step 3 shows **Keep this one → Customise** and **Generate again (1 image)**. **Undo** also restores the drawing replaced by a redraw (the last five, saved with the project) and never restores a removed photo. The hero's Finalize step sits under Customise.
 
 ### Supporting cast (optional)
+Page and title page rules for a real person or pet limit the art style to linework, shading, colour and background (as for the hero) and require every real subject to be drawn at one level of realism. A portrait from a picture leaves out food and held objects and shows the whole face.
+
 List, and a four-step editor that mirrors the hero's: (1) name, role and **Person** or **Pet**; (2) **Text to Character** or **Upload Image**; (3) a description box, or a picture (same warning as the hero; 1024 px) with **Keep realistic features** (on by default), then **Generate** (one image); (4) the hero's quick changes (pets get fur colour and outfit or accessory only), a typed tweak, **Apply Changes**, free **Undo**, redraw, delete. A character with a picture has no description box, on this screen or the storyline, and the written description is never sent, whatever the toggle. With the toggle on, send the picture with the hero's strength of likeness rules, worded for people and animals, without a requested aspect ratio. A change edits the current portrait: send the portrait, then the picture when the toggle is on, asking for only that change, worded as for the hero. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
 
 ### Hero, five steps
@@ -521,6 +523,10 @@ function castLock(changes) {
   return `${scope}Do NOT stylize, reshape, beautify or idealize any feature. Keep realistic proportions. Match the subject in the picture exactly. For a person: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose; lips and mouth; ears; skin tone, apparent age, wrinkles, moles, scars and glasses; hairstyle, hairline, thinning areas, hair colour and facial hair; body shape, build, weight and height proportions. For an animal: the same species and breed, head shape, muzzle, eyes and eye colour, ears, coat length, colours and markings, body shape, size and tail; never make it human, and give it no clothes it is not wearing. A colour change recolours the existing hair or fur only: same length, cut and hairline, and no added hair. No enlarged anime eyes, no pointed chin, no tiny nose. Add nothing that is not there.`;
 }
 
+/** Said once when anyone real is on a page, so that nobody is drawn more cartoon-like than the rest. */
+export const sameRealismRule =
+  'Draw every real person and animal at the same level of realism as one another, in every panel and at every size: none may look more cartoon-like than another, whatever their age or role.';
+
 /** A pet's picked changes: fur instead of hair. `now` is shaped like the hero's changes. */
 export function petInstructions(now) {
   const parts = [];
@@ -532,7 +538,7 @@ export function petInstructions(now) {
 /** A first drawing (or a redraw) from the user's picture, keeping any changes already asked for. */
 export const castPhotoPrompt = (name, style, changes, guard) => {
   const asked = quoted(changes);
-  return `Character reference portrait for a comic. The attached picture shows ${name}, who may be a person or an animal. Redraw exactly this subject as an illustrated comic character, instantly recognisable to someone who knows them: facing the viewer, on a plain light grey background with no scenery. Show as much of the body as the picture shows (the whole body only if the picture shows it), and draw only this ONE subject.${asked ? ` Apply these changes the user asked for, and no others: ${asked}.` : ''} ${castLock(changes)} Where something is not visible in the picture, keep it consistent with what is. ${renderStyle(style)} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks or speech bubbles. ${guard}`;
+  return `Character reference portrait for a comic. The attached picture shows ${name}, who may be a person or an animal. Redraw exactly this subject as an illustrated comic character, instantly recognisable to someone who knows them: facing the viewer, on a plain light grey background with no scenery. Show as much of the body as the picture shows (the whole body only if the picture shows it), and draw only this ONE subject. Leave out food and anything they are holding, and show the whole face with nothing in front of it.${asked ? ` Apply these changes the user asked for, and no others: ${asked}.` : ''} ${castLock(changes)} Where something is not visible in the picture, keep it consistent with what is. ${renderStyle(style)} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks or speech bubbles. ${guard}`;
 };
 
 /** `now` is the change being asked for; `prior` holds earlier ones. With `locked`, the user's picture is sent second. */
@@ -542,9 +548,9 @@ export function castEditPrompt(name, style, now, prior, locked, guard) {
 }
 
 /** What a comic page is told about a character whose real picture is attached. */
-export function castPageRule(name, changes) {
+export function castPageRule(name, style, changes) {
   const asked = quoted(changes);
-  return `CRITICAL LIKENESS: ${name} is real. The image labelled "Real picture of ${name}" is the authority on their face, hair or fur, markings and build${asked ? `, except for these changes the user made, which override the picture (follow the reference portrait for them): ${asked}` : ''}. Keep them identical in every panel, angle and expression. ${castLock(changes)}`;
+  return `CRITICAL LIKENESS: ${name} is real. The image labelled "Real picture of ${name}" is the authority on their face, hair or fur, markings and build${asked ? `, except for these changes the user made, which override the picture (follow the reference portrait for them): ${asked}` : ''}. Keep them identical in every panel, angle and expression. ${castLock(changes)} ${renderStyle(style)}`;
 }
 ```
 
@@ -1118,7 +1124,7 @@ async function makeComic(plan) {
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}${x.camera ? ` (${x.camera})` : ''}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
-      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD}${castRule(present, portraits)} Panels:\n${safePanels}` });
+      parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD}${castRule(present, portraits, style.prompt)} Panels:\n${safePanels}` });
       const imgRes = await requestPage(parts, configs, `Page ${p.page_number}`);
       const imgPart = (imgRes?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
       if (!imgPart) throw new Error(`No image returned for page ${p.page_number}`);
@@ -1281,7 +1287,7 @@ export const portraitLabel = (character) =>
   `Reference portrait of ${character.name}, a supporting character who is NOT the hero:`;
 
 /** What a page request says about the supporting characters on it. `drawn` are those whose portrait is attached. */
-export function castRule(present, drawn) {
+export function castRule(present, drawn, style) {
   if (!present.length) return '';
   const lines = present.map((c) => {
     const member = memberById(c.id) || castMember(c.name);
@@ -1291,12 +1297,13 @@ export function castRule(present, drawn) {
       ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
     // A real picture outranks any written description of them.
-    if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
+    if (locked) return `${who}${ref} ${castPageRule(c.name, style, member.changes)}`;
     const look = c.description && !looksFromPicture(member) ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
     const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
     return `${who}${look}${asked}${ref}`;
   });
-  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
+  const real = present.some((c) => isLocked(memberById(c.id) || castMember(c.name)));
+  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n${real ? `${sameRealismRule}\n` : ''}`;
 }
 ```
 
@@ -1717,7 +1724,7 @@ export async function createCoverArt({ title, synopsis, styleId, genreId, print,
     const likeness = hero.length ? 'CRITICAL: The picture features the hero. Keep their exact face, hair, and outfit identical to the attached reference sheet.' : 'The picture features the hero of the story.';
     const names = present.map((c) => c.name);
     const who = `ON THE COVER: ${names.length ? `the hero as the main figure, together with ${names.join(', ')}` : 'the hero only'}. No one else named in the story appears.`;
-    const rules = present.length ? `${castRule(present, cast.drawn)}Every supporting character listed above appears on this cover, once each.` : '';
+    const rules = present.length ? `${castRule(present, cast.drawn, style.prompt)}Every supporting character listed above appears on this cover, once each.` : '';
     parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ART STYLE (it comes first: the mood below must never change it): ${style.prompt}.${match} ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} ${who}${rules} Mood (${genre.label}), for feeling and lighting only, within that art style: ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep every face clear of both. ${IMAGE_SAFETY_GUARD}` });
     const res = await requestPage(parts, pageConfigs(print), 'Title page');
     const image = (res?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);

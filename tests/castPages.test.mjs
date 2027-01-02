@@ -102,6 +102,9 @@ test('a page is sent the real picture of each locked character on it, and of nob
 
     assert.match(promptOf(pages[0]), /CRITICAL LIKENESS: Mika Sato is real\. The image labelled "Real picture of Mika Sato"/);
     assert.match(promptOf(pages[2]), /CRITICAL LIKENESS: Pip is real/);
+    // Supporting characters get the same limit on the art style as the hero, and one level of realism for all.
+    assert.match(promptOf(pages[0]), /applies ONLY to linework[\s\S]*same level of realism/);
+    assert.doesNotMatch(promptOf(pages[1]), /same level of realism/);
     assert.doesNotMatch(promptOf(pages[1]), /Old Bram is real|Real picture of/);
     // He has a picture, so his description is not sent even with likeness off.
     assert.match(promptOf(pages[1]), /Old Bram \(ally\)\./);
