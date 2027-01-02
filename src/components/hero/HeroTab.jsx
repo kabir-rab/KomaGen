@@ -5,10 +5,14 @@ import StepMode from './StepMode.jsx';
 import StepInput from './StepInput.jsx';
 import StepCustomize from './StepCustomize.jsx';
 import StepFinalize from './StepFinalize.jsx';
+import BackToStory, { useFromStory } from '../shared/BackToStory.jsx';
+import { backToStory } from '../../features/editLink.js';
 
 export default function HeroTab() {
+  const fromStory = useFromStory();
   return (
     <section id="tab-hero" className="hidden flex flex-col items-center justify-center py-2">
+      {fromStory && <div className="w-full mb-3"><BackToStory id="heroStoryBackBtn" onClick={backToStory} /></div>}
       <div className="hero-card w-full max-w-md mx-auto p-6 space-y-5 relative overflow-hidden">
         <div className="flex items-center justify-between">
           <span id="heroFlowSubtitle" className="text-[11px] font-medium text-zinc-400">

@@ -49,7 +49,7 @@ async function scenes({ locked = false } = {}) {
       canvas.height = 40;
       canvas.getContext('2d').fillRect(0, 0, 40, 40);
       const row = window.state.draftScript.characters.supporting[0];
-      window.state.cast = [{ id: row.id, name: row.name, role: row.role, description: row.description, photo: canvas.toDataURL('image/png'), portrait: null, keepLikeness: true }];
+      window.state.cast = window.state.cast.map((c) => (c.id === row.id ? { ...c, photo: canvas.toDataURL('image/png'), keepLikeness: true } : c));
     });
   }
   return app;
@@ -216,9 +216,9 @@ test('the cards follow a rename, a new picture and a removal, and keep what is b
     await page.evaluate(() => {
       const row = window.state.draftScript.characters.supporting[0];
       window.state.cast = [...window.state.cast, { id: 'gus', name: 'Gus', role: 'other', description: '', photo: null, portrait: null }];
-      document.querySelector(`[data-cast-id="${row.id}"] [data-field="name"]`).value = 'Bix';
-      window.state.cast[0].name = 'Bix';
-      window.state.cast[0].photo = null;
+      const member = window.state.cast.find((c) => c.id === row.id);
+      member.name = 'Bix';
+      member.photo = null;
       return window.saveActive();
     });
     await chip(page, 2, 'Bix').waitFor();

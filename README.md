@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.47.** Beta: expect some rough edges.
+**Version 1.0.0-beta.48.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -69,6 +69,8 @@ On the **Cast** screen, add villains, friends or pets. It works like making your
 Each drawing or change is one image request. A character’s picture is also sent with each comic page they appear on. Only upload pictures of people who have agreed, and never of children.
 
 ### 4. Write a story
+
+The storyline lists your characters as cards. Characters already in your Cast come in with their own looks; anyone the story invents is added to your Cast and tagged **New**. Tap a card to edit that character, then **Back to story**. **Remove from story** keeps them in your Cast.
 
 Once the scenes are written, each page has **Who’s in this page**. Everyone in your Cast is listed, so you can tick someone the scene never mentions; ticked characters have their pictures sent with that page. **+ New character** adds one. After a page is drawn, **What was sent** lists the pictures that went with it.
 

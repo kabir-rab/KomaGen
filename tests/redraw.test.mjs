@@ -153,8 +153,7 @@ test('a new title needs no pictures; a new look touches only that character\'s p
 
     await toScenes(page);
     await page.evaluate(() => {
-      window.state.draftScript.characters.supporting[0].description = 'a tall rival';
-      document.querySelector('#draftCharacterList [data-field="description"]').value = 'a tall rival';
+      window.state.cast = window.state.cast.map((c) => ({ ...c, description: 'a tall rival' }));
     });
     await keepScenes(page);
     assert.deepEqual(await statuses(page), [DRAWN, EDITED, DRAWN]);

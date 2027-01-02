@@ -75,12 +75,14 @@ test('roles are shown and kept; portraits go only to the pages that name the cha
   const app = await ready();
   const { page } = app;
   try {
-    const roles = page.locator('#draftCharacterList [data-field="role"]');
-    assert.deepEqual(await roles.evaluateAll((els) => els.map((e) => e.value)), ['ally', 'other', 'villain', 'other', 'villain']);
-    await roles.nth(1).selectOption('ally');
-    await page.click('#addCharacterBtn');
-    assert.equal(await roles.nth(1).inputValue(), 'ally');
-    assert.equal(await roles.nth(5).inputValue(), 'other');
+    const roles = page.locator('#draftCharacterList [data-role]');
+    assert.deepEqual(await roles.allTextContents(), ['Ally', 'Other', 'Villain', 'Other', 'Villain']);
+    // Roles are changed on the Cast screen.
+    await page.evaluate(() => {
+      window.state.cast = window.state.cast.map((c) => (c.name === 'Old Bram' ? { ...c, role: 'ally' } : c));
+      window.updateComicGate();
+    });
+    assert.equal(await roles.nth(1).textContent(), 'Ally');
 
     const { portraits, pages, sent } = await generate(app);
     // Villain first, then the allies; Pip is over the limit and Zed is in no scene.

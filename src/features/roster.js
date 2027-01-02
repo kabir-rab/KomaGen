@@ -4,6 +4,31 @@ import { state } from './state.js';
 
 const key = (name) => String(name || '').trim().toLowerCase();
 
+// “+ New character” on the storyline screen: whoever joins the cast before the user is back is in the story.
+let awaiting = null;
+
+/** Call before opening the editor on a new character. state.addNextCastToStory marks that one is expected. */
+export function expectNewCharacter() {
+  if (!state.draftScript) return;
+  state.addNextCastToStory = true;
+  awaiting = { draft: state.draftScript, known: new Set(state.cast.map((c) => c.id)) };
+}
+
+/** Puts the expected character into the story. Called once the story is on show again. */
+export function includeNewCharacters() {
+  if (!state.addNextCastToStory) return;
+  state.addNextCastToStory = false;
+  // Another project or a new draft since then: they were not meant for this one.
+  if (awaiting?.draft !== state.draftScript) return;
+  const rows = state.draftScript.characters.supporting;
+  for (const m of state.cast) {
+    const name = m.name?.trim();
+    if (!name || awaiting.known.has(m.id) || rows.some((r) => r.id === m.id)) continue;
+    rows.push({ id: m.id, name, written: name, role: m.role || 'other', description: m.description || '' });
+  }
+  awaiting = null;
+}
+
 export function roster() {
   const rows = (state.draftScript?.characters?.supporting || []).filter((c) => c.name);
   const taken = new Set(rows.flatMap((c) => [c.id, memberById(c.id)?.id, castMember(c.name)?.id]).filter(Boolean));

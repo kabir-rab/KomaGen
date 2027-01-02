@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { refreshIcons } from '../../features/gates.js';
 import LookControls from '../shared/LookControls.jsx';
+import BackToStory from '../shared/BackToStory.jsx';
 import { ROLES } from './CharacterList.jsx';
 
 // One supporting character, in the same steps as the hero: name, creation mode, picture or text, changes.
@@ -24,7 +25,7 @@ const Heading = ({ title, children }) => (
   </div>
 );
 
-export default function CharacterEditor({ editing, character, styleName, heroName, others, onType, onStep, onKind, onMode, onChoosePicture, onDropPicture, onRemovePhoto, onLikeness, onDraw, onPick, onChangeText, onApply, onUndo, onView, onDelete, onBack }) {
+export default function CharacterEditor({ editing, character, styleName, heroName, others, onType, onStep, onKind, onMode, onChoosePicture, onDropPicture, onRemovePhoto, onLikeness, onDraw, onPick, onChangeText, onApply, onUndo, onView, onDelete, onBack, fromStory }) {
   const { form, kind, picks, note, created, change = '' } = editing;
   const { photo = null, portrait = null, keepLikeness = true, outdated = false, locked = false, changes = [], history = [] } = character || {};
   const name = form.name.trim();
@@ -55,7 +56,9 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
 
   return (
     <div id="castEditor" className="space-y-3">
-      <button type="button" id="castBackBtn" onClick={onBack} className="min-h-[44px] pr-4 text-xs text-zinc-300">← All characters</button>
+      {fromStory
+        ? <BackToStory id="castStoryBackBtn" onClick={onBack} />
+        : <button type="button" id="castBackBtn" onClick={onBack} className="min-h-[44px] pr-4 text-xs text-zinc-300">← All characters</button>}
 
       <div className="hero-card w-full max-w-md mx-auto p-6 space-y-5">
         <span id="castFlowSubtitle" className="block text-[11px] font-medium text-zinc-400">Step {step} of 4 · {labels[step - 1]}</span>

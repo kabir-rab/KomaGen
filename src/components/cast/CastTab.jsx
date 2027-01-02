@@ -7,6 +7,8 @@ import { confirmAction } from '../../features/settings.js';
 import { subscribeProjects } from '../../features/projects.js';
 import { TAB_EVENT, switchTab } from '../../features/ui.js';
 import { requestUploadConsent } from '../../features/uiEvents.js';
+import { EDIT_CHARACTER_EVENT, backToStory } from '../../features/editLink.js';
+import { useFromStory } from '../shared/BackToStory.jsx';
 import CharacterEditor from './CharacterEditor.jsx';
 import CharacterList from './CharacterList.jsx';
 
@@ -16,6 +18,7 @@ export default function CastTab() {
   const [editing, setEditing] = useState(null);
   const editingRef = useRef(null);
   const fileRef = useRef(null);
+  const fromStory = useFromStory();
   editingRef.current = editing;
   const refresh = () => setTick((n) => n + 1);
 
@@ -31,9 +34,15 @@ export default function CastTab() {
 
   useEffect(() => {
     const onTab = () => { finish(); readStoryline(); refresh(); };
+    const onEdit = ({ detail: { id } }) => { if (!id || getCharacter(id)) open(id); };
     window.addEventListener(TAB_EVENT, onTab);
+    window.addEventListener(EDIT_CHARACTER_EVENT, onEdit);
     const unsubscribe = subscribeProjects(refresh);
-    return () => { window.removeEventListener(TAB_EVENT, onTab); unsubscribe(); };
+    return () => {
+      window.removeEventListener(TAB_EVENT, onTab);
+      window.removeEventListener(EDIT_CHARACTER_EVENT, onEdit);
+      unsubscribe();
+    };
   }, []);
 
   // A drawn character opens on their portrait; anyone else where there is something left to do.
@@ -128,6 +137,7 @@ export default function CastTab() {
     deleteCharacter(editing.id);
     editingRef.current = null;
     setEditing(null);
+    if (fromStory) backToStory();
   };
 
   const style = ART_STYLES.find((s) => s.id === state.styleId) || ART_STYLES[0];
@@ -157,7 +167,8 @@ export default function CastTab() {
           onUndo={() => { undoChange(editing.id); note(''); refresh(); }}
           onView={openLightbox}
           onDelete={remove}
-          onBack={finish}
+          fromStory={fromStory}
+          onBack={fromStory ? backToStory : finish}
         />
       ) : (
         <CharacterList characters={listCharacters()} onOpen={open} onView={openLightbox} onContinue={() => switchTab('create')} />

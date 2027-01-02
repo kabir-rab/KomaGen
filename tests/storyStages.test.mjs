@@ -12,6 +12,23 @@ async function ready(app) {
   await draftStory(app.page);
 }
 
+const names = (page) => page.locator('#draftCharacterList [data-name]').allTextContents();
+const looks = (page) => page.locator('#draftCharacterList [data-look]').allTextContents();
+const newTags = (page) => page.locator('#draftCharacterList [data-new]').count();
+
+// Stands in for the Cast screen, which is where a character is changed.
+const edit = (page, name, fields) => page.evaluate(([who, next]) => {
+  window.state.cast = window.state.cast.map((c) => (c.name === who ? { ...c, ...next } : c));
+  window.updateComicGate();
+}, [name, fields]);
+
+async function storyline(page) {
+  await page.evaluate(() => window.switchTab('create'));
+  await page.fill('#storyPrompt', 'a walk');
+  await page.click('#draftStoryBtn');
+  await page.waitForSelector('#story-step-2:not(.hidden)');
+}
+
 async function recreate(page) {
   await page.click('#createScenesBtn');
   await page.waitForSelector('#story-step-3:not(.hidden)');
@@ -30,15 +47,29 @@ test('scenes come from a second request made from the confirmed storyline', asyn
     assert.equal(texts(app).length, 1);
     assert.equal(isScenes(texts(app)[0]), false, 'the first request asks for no pages');
     assert.equal(await page.textContent('#draftHeroName'), 'Ren');
-    assert.equal(await page.inputValue('#draftCharacterList [data-field="name"]'), 'Mika');
+    assert.deepEqual(await names(page), ['Mika']);
+    assert.deepEqual(await looks(page), ['From the story: a friend']);
+    assert.equal(await newTags(page), 1);
+    assert.equal(await page.locator('#draftCharacterList input, #draftCharacterList textarea, #draftCharacterList select').count(), 0);
+    assert.equal(await page.textContent('#draftHeroDesc'), 'Your description: red coat');
+    for (const target of ['[data-edit-hero]', '[data-edit-member]', '[data-remove-member]', '#addFromCastBtn', '#newStoryCharacterBtn']) {
+      assert.ok((await page.locator(target).boundingBox()).height >= 44, target);
+    }
 
     await page.evaluate(() => window.setStoryStep(3));
     assert.equal(await shown(page, 'story-step-2'), true, 'step 3 needs scenes');
 
-    await page.fill('#draftCharacterList [data-field="name"]', 'Juno');
-    await page.click('#addCharacterBtn');
-    await page.locator('#draftCharacterList [data-field="name"]').nth(1).fill('"><img src=x> Bo');
-    await page.fill('#draftSynopsisInput', 'Ren and Juno find a bloody map.');
+    await page.fill('#draftSynopsisInput', 'Ren and Mika find a bloody map.');
+    await edit(page, 'Mika', { name: 'Juno' });
+    assert.equal(await page.inputValue('#draftSynopsisInput'), 'Ren and Juno find a bloody map.', 'the new name follows');
+    await page.evaluate(() => {
+      window.state.cast = [...window.state.cast, { id: 'bo', name: '"><img src=x> Bo', role: 'other', description: '<b>tall</b>', photo: null, portrait: null }];
+      window.updateComicGate();
+    });
+    await page.click('#addFromCastBtn');
+    await page.click('[data-add-member="bo"]');
+    assert.deepEqual(await looks(page), ['From the story: a friend', 'Your description: <b>tall</b>']);
+    assert.equal(await page.locator('#draftCharacterList img, #draftCharacterList b').count(), 0);
     await recreate(page);
     const scenes = texts(app)[1];
     assert.ok(isScenes(scenes));
@@ -46,7 +77,6 @@ test('scenes come from a second request made from the confirmed storyline', asyn
     assert.doesNotMatch(scenes, /Mika/);
     assert.match(scenes, /Use exactly these character names/);
     assert.match(scenes, /\[filtered\]/, 'edited text is cleaned');
-    assert.equal(await page.locator('#draftCharacterList img').count(), 0);
 
     // Going back and forth without changes asks for nothing more.
     await page.evaluate(() => window.setStoryStep(2));
@@ -66,19 +96,21 @@ test('changing anything the scenes were written from makes them stale', async ()
     await ready(app);
     const changes = {
       synopsis: () => page.fill('#draftSynopsisInput', 'Something else.'),
-      name: () => page.fill('#draftCharacterList [data-field="name"]', 'Juno'),
-      role: () => page.selectOption('#draftCharacterList [data-field="role"]', 'villain'),
-      removed: () => page.click('#draftCharacterList [data-remove]'),
+      role: () => edit(page, 'Mika', { role: 'villain' }),
+      removed: () => page.click('#draftCharacterList [data-remove-member]'),
       pages: () => page.evaluate(() => { window.state.pageCount = 3; }),
       genre: () => page.evaluate(() => { window.state.genreId = 'none-of-these'; }),
       style: () => page.evaluate(() => { window.state.styleId = 'none-of-these'; }),
       direction: () => page.evaluate(() => window.toggleRTL()),
       hero: () => page.evaluate(() => { window.state.hero.name = 'Kai'; }),
     };
-    // A new title or a new look keeps the scenes, and any edits made to them.
+    // A new title, name or look keeps the scenes, and any edits made to them.
     await page.evaluate(() => window.setStoryStep(2));
     await page.fill('#draftTitleInput', 'Another Tale');
-    await page.fill('#draftCharacterList [data-field="description"]', 'a rival');
+    await edit(page, 'Mika', { description: 'a rival' });
+    await edit(page, 'Mika', { name: 'Juno' });
+    await edit(page, 'Juno', { name: 'Mika' });
+    await page.evaluate(() => { window.state.hero.description = 'blue coat'; });
     await page.evaluate(() => window.setStoryStep(3));
     assert.equal(await shown(page, 'story-step-3'), true);
     for (const [what, change] of Object.entries(changes)) {
@@ -94,6 +126,124 @@ test('changing anything the scenes were written from makes them stale', async ()
       await recreate(page);
       assert.equal(await page.isDisabled('#genComicBtn'), false, `${what}: current again`);
     }
+  } finally {
+    await app.close();
+  }
+});
+
+test('a character already in the Cast keeps their own details, and the New tag goes once edited', async () => {
+  const app = await openApp();
+  const { page } = app;
+  try {
+    await unlock(page);
+    await makeHero(page);
+    await page.evaluate(() => {
+      window.state.cast = [{ id: 'mika', name: 'Mika', role: 'villain', description: '', photo: 'data:image/png;base64,iVBORw0KGgo=', portrait: null, keepLikeness: true, changes: ['a bit chubbier'] }];
+    });
+    await storyline(page);
+    assert.deepEqual(await names(page), ['Mika']);
+    assert.deepEqual(await looks(page), ['Real likeness from picture · a bit chubbier']);
+    assert.equal(await page.textContent('#draftCharacterList [data-role]'), 'Villain');
+    assert.equal(await newTags(page), 0);
+    assert.equal(await page.evaluate(() => window.state.cast[0].description), '', 'the story writer changes nothing');
+    await edit(page, 'Mika', { keepLikeness: false });
+    assert.deepEqual(await looks(page), ['From picture · a bit chubbier']);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('removing, adding and drafting again keeps one of each character', async () => {
+  const app = await openApp();
+  const { page } = app;
+  try {
+    await unlock(page);
+    await makeHero(page);
+    await storyline(page);
+    const cast = () => page.evaluate(() => window.state.cast.map((c) => c.name));
+    const redraft = async () => {
+      await page.evaluate(() => window.setStoryStep(1));
+      await storyline(page);
+    };
+    assert.deepEqual(await cast(), ['Mika']);
+    // An untouched character of the last draft is replaced, not piled up.
+    await redraft();
+    assert.deepEqual([await cast(), await names(page), await newTags(page)], [['Mika'], ['Mika'], 1]);
+
+    await edit(page, 'Mika', { description: 'a tall friend' });
+    assert.deepEqual([await looks(page), await newTags(page)], [['Your description: a tall friend'], 0]);
+
+    // Removed from the story: still in the Cast, and a new draft is not told of them.
+    await page.click('#draftCharacterList [data-remove-member]');
+    assert.deepEqual([await names(page), await cast()], [[], ['Mika']]);
+    await page.click('#addFromCastBtn');
+    await page.click('[data-add-member]');
+    assert.deepEqual(await names(page), ['Mika']);
+
+    // A deleted character leaves the story.
+    await page.evaluate(() => { window.state.cast = []; window.updateComicGate(); });
+    assert.deepEqual([await names(page), await cast()], [[], []]);
+
+    // One made with “+ New character” is in the story on the way back.
+    await page.click('#newStoryCharacterBtn');
+    await page.evaluate(() => {
+      window.state.cast = [...window.state.cast, { id: 'pip', name: 'Pip', role: 'ally', description: 'red cap', photo: null, portrait: null }];
+      window.switchTab('create');
+    });
+    await page.waitForSelector('#draftCharacterList [data-cast-id="pip"]');
+    assert.deepEqual(await names(page), ['Pip']);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a rename follows into the scenes, and half-typed names do not', async () => {
+  const app = await openApp();
+  const { page } = app;
+  try {
+    await ready(app);
+    await page.evaluate(() => {
+      const draft = window.state.draftScript;
+      draft.title = 'Mika and the map';
+      document.getElementById('draftTitleInput').value = draft.title;
+      draft.pages[0].panels[0] = { panel: 1, action: 'Mika waves. Mikado clock.', dialogue: 'MIKA!', characters: ['Mika'] };
+      window.switchTab('cast');
+    });
+    // As typed on the Cast screen, one letter at a time.
+    for (const name of ['Mik', 'M', '', 'J', 'Ju']) await edit(page, await page.evaluate(() => window.state.cast[0].name), { name });
+    await edit(page, 'Ju', { name: 'Juno' });
+    await page.evaluate(() => window.switchTab('create'));
+    await page.waitForFunction(() => window.state.draftScript.title === 'Juno and the map');
+    assert.deepEqual(await page.evaluate(() => window.state.draftScript.pages[0].panels[0]),
+      { panel: 1, action: 'Juno waves. Mikado clock.', dialogue: 'JUNO!', characters: ['Juno'] });
+    assert.equal(await page.evaluate(() => window.hasStoryDraft()), true);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a storyline saved before characters had their own cards opens as it was', async () => {
+  const app = await openApp();
+  const { page } = app;
+  try {
+    await ready(app);
+    // As an earlier version saved it: no members, and the hero's description in the scenes' key.
+    await page.evaluate(() => {
+      const draft = window.state.draftScript;
+      const key = JSON.parse(draft.scenesKey);
+      key[1].hero.description = 'red coat';
+      draft.scenesKey = JSON.stringify(key);
+      draft.characters.supporting = [{ name: 'Mika', role: 'other', description: 'a friend' }, { name: '', role: 'other', description: '' }];
+      window.state.cast = [];
+      window.setStoryStep(2);
+    });
+    assert.deepEqual([await names(page), await newTags(page)], [['Mika'], 0]);
+    assert.equal(await page.evaluate(() => window.hasStoryDraft()), true);
+    assert.deepEqual(await page.evaluate(() => window.state.cast.map((c) => [c.name, c.description])), [['Mika', 'a friend']]);
+    assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
   }

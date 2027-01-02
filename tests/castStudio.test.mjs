@@ -176,6 +176,10 @@ test('the cast reaches the storyline, and stays linked through edits on either s
     assert.deepEqual(list.map((c) => c.name), ['Mika', 'Lord Vex']);
     const id = (await cast(page))[0].id;
     assert.equal(list[1].id, id);
+    // A character the story made up joins the cast at once, with its row linked to it.
+    assert.deepEqual((await cast(page)).map((c) => c.name), ['Lord Vex', 'Mika']);
+    assert.equal((await cast(page))[1].id, list[0].id);
+    const card = page.locator(`#draftCharacterList [data-cast-id="${id}"]`);
     await createScenes(page);
 
     // A portrait alone leaves the scenes as they are.
@@ -183,27 +187,28 @@ test('the cast reaches the storyline, and stays linked through edits on either s
     await draw(app);
     assert.equal(await fresh(page), true);
 
-    // Renaming in the storyline keeps the portrait.
+    // Renaming keeps the link and the portrait. The new name follows into the story, so the scenes stay current.
+    await toStep(page, 1);
+    await page.fill('#castName', 'Lady Vex');
     await page.evaluate(() => { window.switchTab('create'); window.setStoryStep(2); });
-    const row = page.locator('#draftCharacterList [data-character]').nth(1);
-    await row.locator('[data-field="name"]').fill('Lady Vex');
-    await edit(page, 'Lady Vex');
     assert.equal((await cast(page))[0].id, id);
     assert.ok((await cast(page))[0].portrait);
-    assert.equal(await fresh(page), false);
+    assert.equal((await draft(page))[1].id, id);
+    assert.equal(await card.locator('[data-name]').textContent(), 'Lady Vex');
+    assert.equal(await fresh(page), true);
 
     // And editing on the cast screen shows in the storyline.
+    await edit(page, 'Lady Vex');
     await toStep(page, 3);
     await page.fill('#castDesc', 'gold mask');
     assert.equal((await draft(page))[1].description, 'gold mask');
-    assert.equal(await row.locator('[data-field="description"]').inputValue(), 'gold mask');
+    assert.equal(await card.locator('[data-look]').textContent(), 'Your description: gold mask');
     await page.click('#castBackBtn');
 
-    // A storyline character joins the cast only with a picture.
+    // A story character is edited and drawn like any other, and stays the same one.
     assert.equal(await page.locator('#castList li').count(), 2);
     await edit(page, 'Mika');
     await page.fill('#castDesc', 'blue hair');
-    assert.equal((await cast(page)).length, 1);
     await draw(app);
     assert.deepEqual((await cast(page)).map((c) => [c.name, c.description]), [['Lady Vex', 'gold mask'], ['Mika', 'blue hair']]);
     assert.equal((await cast(page))[1].id, (await draft(page))[0].id);
@@ -406,19 +411,15 @@ test('the description of a character with a picture is kept, but not shown on th
     await describeThem(page, 'purple spots');
     await page.click('#castBackBtn');
     await draftScenes(page);
-    const box = page.locator('#draftCharacterList [data-character]').nth(1).locator('[data-field="description"]');
-    const pictureNote = page.locator('#draftCharacterList [data-character]').nth(1).locator('[data-picture-look]');
-    assert.equal(await box.isVisible(), true);
-    assert.equal(await pictureNote.isVisible(), false);
+    const look = page.locator('#draftCharacterList [data-character]', { hasText: 'Biscuit' }).locator('[data-look]');
+    assert.equal(await look.textContent(), 'Your description: purple spots');
 
     await edit(page, 'Biscuit');
     await page.click('#castChangeModeBtn');
     await page.click('#castModePicture');
     await picture(page);
     await page.evaluate(() => window.switchTab('create'));
-    assert.equal(await box.isVisible(), false);
-    assert.equal(await pictureNote.isVisible(), true);
-    assert.equal(await box.inputValue(), 'purple spots');
+    assert.equal(await look.textContent(), 'Real likeness from picture');
 
     // Neither the portrait (likeness off), the scenes, the pages nor a new storyline is told of it.
     await edit(page, 'Biscuit');
@@ -439,13 +440,12 @@ test('the description of a character with a picture is kept, but not shown on th
     for (const request of sent) assert.doesNotMatch(textOf(request), /purple spots/);
     assert.equal((await cast(page))[0].description, 'purple spots');
 
-    // Without the picture the box is back, with its text.
+    // Without the picture the description is shown again.
     await edit(page, 'Biscuit');
     await toStep(page, 3);
     await page.click('#castRemovePhoto');
     await page.evaluate(() => { window.switchTab('create'); window.setStoryStep(2); });
-    assert.equal(await box.isVisible(), true);
-    assert.equal(await box.inputValue(), 'purple spots');
+    assert.equal(await look.textContent(), 'Your description: purple spots');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();

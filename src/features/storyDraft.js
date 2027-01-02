@@ -5,8 +5,10 @@ import { state } from './state.js';
 import { callGemini } from './api.js';
 import { addLog } from './console.js';
 import { escapeHtml } from './security.js';
-import { castMember, linkRows, looksFromPicture, memberById, updateMember } from './castStore.js';
-import { CHARACTER_ROLES, hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
+import { addStoryMember, castMember, isLocked, isNewFromStory, looksFromPicture, memberById, removeMember, updateMember } from './castStore.js';
+import { editCharacter, editHero, newCharacter } from './editLink.js';
+import { expectNewCharacter } from './roster.js';
+import { hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
 
@@ -19,47 +21,137 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
-/** A storyline row of a character with a picture shows no looks box. The box keeps its text. */
-export function showPictureLook(row, pictured) {
-  row.querySelector('[data-field="description"]').classList.toggle('hidden', pictured);
-  row.querySelector('[data-picture-look]').classList.toggle('hidden', !pictured);
+// ---- Step 2's cards. Nothing is typed on them: a character is edited on their own screen.
+
+const BADGE = 'shrink-0 text-[10px] px-1.5 py-0.5 rounded border';
+
+// Where a character's look comes from, in one line.
+function lookLine(member) {
+  const changed = (member.changes || []).map((text) => ` · ${text}`).join('');
+  if (member.photo) return `${isLocked(member) ? 'Real likeness from picture' : 'From picture'}${changed}`;
+  const description = (member.description || '').trim();
+  if (!description) return `No description yet${changed}`;
+  const source = member.fromStory?.description === member.description ? 'From the story' : 'Your description';
+  return `${source}: ${description}${changed}`;
 }
 
-export function renderCharacters(list) {
-  const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
-  linkRows(list);
-  document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
-    <div data-character data-cast-id="${escapeHtml(c.id)}" class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
-      <div class="flex gap-2">
-        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
-        <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
-          ${CHARACTER_ROLES.map((role) => `<option value="${role}"${role === roleOf(c.role) ? ' selected' : ''}>${ROLE_LABELS[role]}</option>`).join('')}
-        </select>
-        <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
-      </div>
-      <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
-      <p data-picture-look class="hidden text-[11px] text-zinc-400">Their look comes from their picture.</p>
-    </div>
-  `).join('');
-  document.querySelectorAll('#draftCharacterList [data-character]').forEach((row, i) => {
-    showPictureLook(row, looksFromPicture(memberById(list[i].id) || castMember(list[i].name)));
-  });
+function heroLine() {
+  const hero = state.hero;
+  const changed = Object.values(hero?.changes || {}).flat().filter((v) => typeof v === 'string' && v).map((text) => ` · ${text}`).join('');
+  if (hero?.originalImage) return `${hero.keepRealistic ? 'Real likeness from picture' : 'From picture'}${changed}`;
+  return `Your description: ${storyCharacters().hero.description}${changed}`;
 }
 
-export function addCharacter() {
-  if (!state.draftScript) return;
+// A portrait, else a picture, else an initial. Returns the box; the picture is set afterwards.
+const face = (name, src) => (src
+  ? '<img alt="" class="w-full h-full object-cover" />'
+  : escapeHtml([...String(name || '').trim()][0]?.toUpperCase() || '?'));
+
+const card = (member) => `
+  <div data-character data-cast-id="${escapeHtml(member.id)}" class="rounded-xl border border-white/10 bg-black/20 overflow-hidden">
+    <button type="button" data-edit-member class="w-full min-h-[64px] flex items-center gap-3 p-2 text-left hover:bg-white/5">
+      <span data-face aria-hidden="true" class="w-14 h-14 shrink-0 rounded-xl border border-white/10 overflow-hidden bg-black/40 flex items-center justify-center text-lg font-semibold text-zinc-500">${face(member.name, member.portrait || member.photo)}</span>
+      <span class="min-w-0 flex-1">
+        <span class="flex flex-wrap items-center gap-1.5">
+          <span data-name class="min-w-0 break-words text-sm font-semibold text-white">${escapeHtml(member.name || 'Unnamed character')}</span>
+          <span data-role class="${BADGE} border-[#7C5CFC]/30 bg-[#7C5CFC]/15 text-[#d8b4fe]">${ROLE_LABELS[roleOf(member.role)]}</span>
+          ${isNewFromStory(member) ? `<span data-new class="${BADGE} border-amber-400/40 bg-amber-400/20 text-amber-200 font-semibold">New</span>` : ''}
+        </span>
+        <span data-look class="mt-0.5 line-clamp-3 break-words text-[11px] text-zinc-400">${escapeHtml(lookLine(member))}</span>
+      </span>
+      <span aria-hidden="true" class="pr-1 text-zinc-500">›</span>
+    </button>
+    <button type="button" data-remove-member class="w-full min-h-[44px] border-t border-white/5 text-[11px] text-rose-300 hover:bg-rose-500/10">Remove from story</button>
+  </div>`;
+
+// “+ Add from Cast” is open.
+let picking = false;
+
+function picker(rows) {
+  const inStory = new Set(rows.map((r) => r.id));
+  const others = state.cast.filter((m) => m.name.trim() && !inStory.has(m.id));
+  if (!others.length) return '<p class="text-[11px] text-zinc-500">Everyone in your Cast is in this story.</p>';
+  return `<div role="group" aria-label="Add from Cast" class="flex flex-wrap gap-1.5">${others.map((m) => `
+    <button type="button" data-add-member="${escapeHtml(m.id)}" class="min-h-[44px] max-w-full break-words rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-3 text-xs text-white">${escapeHtml(m.name.trim())}</button>`).join('')}
+  </div>`;
+}
+
+// Draws into `box` only when something it shows has changed, so that a tap is not lost to a redraw.
+function fill(box, html, pictures) {
+  const shown = JSON.stringify([html, pictures.map((p) => p && `${p.length}:${p.slice(-64)}`)]);
+  if (box.dataset.shown === shown && box.childNodes.length) return;
+  box.dataset.shown = shown;
+  box.innerHTML = html;
+  // Set afterwards, so that whole pictures are not written into the markup.
+  const sources = pictures.filter(Boolean);
+  box.querySelectorAll('img').forEach((img, i) => { img.src = sources[i]; });
+}
+
+/** Draws the hero's card and one for each supporting character, as the draft and cast are now. */
+export function renderStoryCards() {
+  const list = document.getElementById('draftCharacterList');
+  if (!list) return;
+  const draft = state.draftScript;
+  const heroName = document.getElementById('draftHeroName');
+  const heroDesc = document.getElementById('draftHeroDesc');
+  const heroFace = document.getElementById('draftHeroFace');
+  const options = document.getElementById('castPicker');
+  if (!draft) {
+    picking = false;
+    for (const el of [list, heroName, heroDesc, heroFace, options]) el?.replaceChildren();
+    return;
+  }
+  const name = storyCharacters().hero.name;
+  if (heroName) heroName.textContent = name;
+  if (heroDesc) heroDesc.textContent = heroLine();
+  if (heroFace) fill(heroFace, face(name, state.hero?.image), [state.hero?.image || null]);
+  const members = draft.characters.supporting.map((row) => memberById(row.id)).filter(Boolean);
+  fill(list, members.map(card).join(''), members.map((m) => m.portrait || m.photo || null));
+  if (options) fill(options, picking ? picker(draft.characters.supporting) : '', []);
+  document.getElementById('addFromCastBtn')?.setAttribute('aria-expanded', String(picking));
+}
+
+/** Brings the cards up to date after the draft's characters or the cast were changed elsewhere. */
+export function renderCharacters() {
   syncDraftFromInputs();
-  state.draftScript.characters.supporting.push({ name: '', role: 'other', description: '' });
-  renderCharacters(state.draftScript.characters.supporting);
+  renderStoryCards();
+}
+
+/** Takes the character out of the story. They stay in the Cast, and a new draft leaves them out. */
+export function removeFromStory(id) {
+  const draft = state.draftScript;
+  if (!draft) return;
+  draft.characters.supporting = draft.characters.supporting.filter((r) => r.id !== id);
+  draft.removed = [...new Set([...(draft.removed || []), id])];
   updateComicGate();
 }
 
-export function removeCharacter(index) {
-  if (!state.draftScript) return;
-  syncDraftFromInputs();
-  state.draftScript.characters.supporting.splice(index, 1);
-  renderCharacters(state.draftScript.characters.supporting);
+export function addFromCast(id) {
+  const draft = state.draftScript;
+  const member = memberById(id);
+  if (!draft || !member || draft.characters.supporting.some((r) => r.id === id)) return;
+  const name = member.name.trim();
+  draft.characters.supporting.push({ id, name, written: name, role: roleOf(member.role), description: member.description || '' });
+  draft.removed = (draft.removed || []).filter((other) => other !== id);
+  picking = false;
   updateComicGate();
+}
+
+/** A tap anywhere among the step 2 characters. */
+export function onStoryCharactersClick(event) {
+  const button = event.target.closest('button');
+  if (!button || !state.draftScript) return;
+  const id = button.closest('[data-cast-id]')?.dataset.castId;
+  if (button.matches('[data-edit-hero]')) editHero();
+  else if (button.matches('[data-edit-member]')) editCharacter(id);
+  else if (button.matches('[data-remove-member]')) removeFromStory(id);
+  else if (button.matches('[data-add-member]')) addFromCast(button.dataset.addMember);
+  else if (button.id === 'addFromCastBtn') { picking = !picking; renderStoryCards(); }
+  else if (button.id === 'newStoryCharacterBtn') {
+    picking = false;
+    expectNewCharacter();
+    newCharacter();
+  }
 }
 
 const key = (name) => name.trim().toLowerCase();
@@ -86,24 +178,38 @@ function looksRule(members) {
   return `In the synopsis and in panel actions, do not describe the appearance (hair, face, build, clothes, colours) of the hero${others}.`;
 }
 
-// The model's characters with the project's cast in them. The cast's own name, role and description win.
-function withCast(supporting, members) {
+// The model's characters with the project's cast in them. Whoever is in the cast keeps the cast's name, role,
+// description and picture; the rest join it, marked as new.
+function withCast(supporting, members, disposable) {
   const waiting = [...members];
   const take = (name) => {
     const at = waiting.findIndex((m) => key(m.name) === key(name) || key(cleanPromptForSafety(m.name, 'Character name').cleaned) === key(name));
     return at < 0 ? null : waiting.splice(at, 1)[0];
   };
-  const row = (m, drafted = '') => {
-    // A look is only made up for someone who has no picture to contradict.
-    const description = m.description || (m.photo || m.portrait ? '' : drafted);
-    if (description !== m.description) updateMember(m.id, { description });
-    return { id: m.id, name: m.name.trim(), role: roleOf(m.role), description };
+  const unused = new Set(disposable);
+  const rows = [];
+  const add = (m) => {
+    if (rows.some((r) => r.id === m.id)) return;
+    const name = m.name.trim();
+    rows.push({ id: m.id, name, written: name, role: roleOf(m.role), description: m.description || '' });
   };
-  const listed = supporting.map((c) => {
-    const member = take(c.name);
-    return member ? row(member, c.description) : c;
-  });
-  return [...listed, ...waiting.map((m) => row(m))];
+  for (const c of supporting) {
+    const member = take(c.name) || castMember(c.name);
+    if (!member) {
+      add(addStoryMember({ name: c.name, role: c.role, description: c.description }));
+    } else if (unused.delete(member.id)) {
+      // Made up by an earlier draft and never touched: this draft describes them afresh.
+      const fresh = { name: member.name, role: c.role, description: c.description };
+      updateMember(member.id, { ...fresh, fromStory: fresh });
+      add(memberById(member.id));
+    } else {
+      add(member);
+    }
+  }
+  waiting.forEach(add);
+  // The others an earlier draft made up, and nobody has touched, were that draft's alone.
+  for (const id of unused) removeMember(id);
+  return rows;
 }
 
 // What both requests say about the comic being made.
@@ -148,7 +254,10 @@ export async function draftStoryline() {
     const safePrompt = cleanPromptForSafety(prompt, 'Story plot').cleaned;
     // Anything still being typed on the storyline screen reaches the cast first.
     syncDraftFromInputs();
-    const members = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name));
+    const removed = state.draftScript?.removed || [];
+    const others = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name) && !removed.includes(c.id));
+    const members = others.filter((c) => !isNewFromStory(c));
+    const disposable = others.filter(isNewFromStory).map((c) => c.id);
 
     const sys = `Output STRICT JSON only. Plan the storyline of a ${state.pageCount}-page manga starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). ${brief()}
 Give only the title, synopsis and characters. Do not write pages, panels or scenes yet.
@@ -164,11 +273,12 @@ ${looksRule(members)}${castBrief(members)}`;
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
     const supporting = withCast([parsed.characters?.supporting || []].flat().map(character)
-      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members);
+      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members, disposable);
     document.getElementById('draftTitleInput').value = title;
     document.getElementById('draftSynopsisInput').value = synopsis;
-    renderCharacters(supporting);
-    state.draftScript = { title, synopsis, characters: { hero: character(parsed.characters?.hero), supporting }, pages: [], scenesKey: null };
+    const kept = removed.filter((id) => !supporting.some((r) => r.id === id));
+    state.draftScript = { title, synopsis, characters: { hero: character(parsed.characters?.hero), supporting }, pages: [], scenesKey: null, removed: kept };
+    picking = false;
     document.getElementById('scenePreviewList').innerHTML = '';
     setStoryStep(2);
   });
