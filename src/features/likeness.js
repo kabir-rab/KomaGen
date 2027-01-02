@@ -97,6 +97,14 @@ function castLock(changes) {
   return `${scope}Do NOT stylize, reshape, beautify or idealize any feature. Keep realistic proportions. Match the subject in the picture exactly. For a person: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose; lips and mouth; ears; skin tone, apparent age, wrinkles, moles, scars and glasses; hairstyle, hairline, thinning areas, hair colour and facial hair; body shape, build, weight and height proportions. For an animal: the same species and breed, head shape, muzzle, eyes and eye colour, ears, coat length, colours and markings, body shape, size and tail; never make it human, and give it no clothes it is not wearing. A colour change recolours the existing hair or fur only: same length, cut and hairline, and no added hair. No enlarged anime eyes, no pointed chin, no tiny nose. Add nothing that is not there.`;
 }
 
+/** A pet's picked changes: fur instead of hair. `now` is shaped like the hero's changes. */
+export function petInstructions(now) {
+  const parts = [];
+  if (now.hairColor) parts.push(`change only the fur colour to ${now.hairColor}; keep the same coat length, pattern, markings and shape`);
+  if (now.outfit) parts.push(`dress them in: ${now.outfit}`);
+  return [...parts, ...typed(now)].join('; ');
+}
+
 /** A first drawing (or a redraw) from the user's picture, keeping any changes already asked for. */
 export const castPhotoPrompt = (name, style, changes, guard) => {
   const asked = quoted(changes);
