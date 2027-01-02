@@ -83,13 +83,8 @@ const change = (page, name, fields) => page.evaluate(([who, next]) => {
 }, [name, fields]);
 
 async function describe(page, name, description) {
-  await page.evaluate(([who, text]) => {
-    const rows = window.state.draftScript.characters.supporting;
-    const i = rows.findIndex((c) => c.name === who);
-    rows[i].description = text;
-    document.querySelectorAll('#draftCharacterList [data-field="description"]')[i].value = text;
-    window.state.draftScript.scenesKey = window.sceneKey();
-  }, [name, description]);
+  await change(page, name, { description });
+  await page.evaluate(() => { window.state.draftScript.scenesKey = window.sceneKey(); });
 }
 
 test('a page is sent the real picture of each locked character on it, and of nobody else', async () => {

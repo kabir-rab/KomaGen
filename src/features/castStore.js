@@ -83,14 +83,81 @@ export function linkRows(rows) {
   }
 }
 
-/** Copies what was changed in the storyline rows to the cast. A name being retyped is never cleared. */
-export function applyRowEdits(before, after) {
-  for (const row of after) {
-    const old = row.id && before.find((r) => r.id === row.id);
-    if (!old || !memberById(row.id)) continue;
-    const changes = Object.fromEntries(['name', 'role', 'description']
-      .filter((field) => row[field] !== old[field] && (field !== 'name' || row.name))
-      .map((field) => [field, row[field]]));
-    if (Object.keys(changes).length) updateMember(row.id, changes);
+/** True for a character the story made up that nobody has edited or drawn since: shown as "New". */
+export const isNewFromStory = (c) => Boolean(c?.fromStory && !c.photo && !c.portrait && !c.changes?.length
+  && ['name', 'role', 'description'].every((field) => c[field] === c.fromStory[field]));
+
+/** Adds a character the story made up to the cast, as one described in words. */
+export function addStoryMember({ name, role, description }) {
+  return addMember({ name, role, description, mode: 'text', fromStory: { name, role, description } });
+}
+
+/**
+ * The storyline's rows brought up to date with the cast, which is the truth about every character. A row of a
+ * deleted member goes. A row that never had a member (a project saved earlier) is given one. `row.written`
+ * is the name the story's own text uses, which followRenames brings up to date.
+ */
+export function refreshRows(rows) {
+  const named = rows.filter((row) => row.written || String(row.name || '').trim());
+  linkRows(named);
+  const used = new Set();
+  const kept = named.filter((row) => {
+    let member = memberById(row.id);
+    if (!member) {
+      if (row.written) return false;
+      const known = castMember(row.name);
+      if (known && !named.some((other) => other.id === known.id)) {
+        row.id = known.id;
+        member = known;
+      } else {
+        member = addMember({ id: row.id, name: row.name.trim(), role: row.role || 'other', description: row.description || '' });
+      }
+    }
+    if (used.has(member.id)) return false;
+    used.add(member.id);
+    row.written ||= String(row.name || '').trim() || member.name.trim();
+    // A name being retyped on the Cast screen is never cleared.
+    if (member.name.trim()) row.name = member.name.trim();
+    row.role = member.role || 'other';
+    row.description = member.description || '';
+    return true;
+  });
+  // The same list when nothing left it, as others may be holding it.
+  return kept.length === rows.length ? rows : kept;
+}
+
+const ARTICLE = /^(the|a|an)\s+/i;
+const TITLE = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|captain|capt|king|queen|prince|princess|uncle|aunt|auntie|grandma|grandpa|granny|sensei|master|officer|detective|general|sergeant|old|young|little|big)\.?\s+)+/i;
+// What a script calls someone for short. "The Shadow King" is not called "Shadow".
+const shortName = (name) => (ARTICLE.test(name) ? name : name.replace(TITLE, '').split(/\s+/)[0] || name);
+const literal = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wholeWord = (value) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(value)
+  ? literal(value)
+  : `(?<![\\p{L}\\p{N}])${literal(value)}(?![\\p{L}\\p{N}])`);
+
+/** Puts characters' new names into the title, synopsis and scenes. `others` are names to be left alone. */
+export function followRenames(draft, renames, others) {
+  const words = new Map();
+  const put = (from, to) => {
+    words.set(from, to);
+    words.set(from.toUpperCase(), to.toUpperCase());
+  };
+  // Longer names that hold an old one are matched first and left as they are.
+  for (const name of [...others, ...renames.map((r) => r.to)].filter(Boolean)) put(name, name);
+  const shared = (short) => others.some((name) => shortName(name) === short);
+  for (const { from, to } of renames) {
+    const short = shortName(from);
+    if (short !== from && short.length > 1 && !shared(short) && !words.has(short)) put(short, shortName(to));
+  }
+  for (const { from, to } of renames) put(from, to);
+  const pattern = new RegExp([...words.keys()].sort((a, b) => b.length - a.length).map(wholeWord).join('|'), 'gu');
+  const swap = (value) => (typeof value === 'string' ? value.replace(pattern, (found) => words.get(found)) : value);
+  draft.title = swap(draft.title);
+  draft.synopsis = swap(draft.synopsis);
+  for (const page of draft.pages || []) {
+    for (const panel of page.panels || []) {
+      for (const field of ['action', 'dialogue']) if (field in panel) panel[field] = swap(panel[field]);
+      if (panel.characters) panel.characters = [panel.characters].flat().map(swap);
+    }
   }
 }

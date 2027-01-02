@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.47.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.48.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -96,7 +96,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. Every cast member, mentioned or not, is offered on every page's tick list, with the hero fixed. A **Title page** card heads the scene list with its own ticks (default: the first villain), a **Redraw title page** button (one image, latest comic only) and **What was sent**. The cover request sends page 1 as a style guide (same art style, linework and colouring; no copied composition or lettering), the chosen style prompt ahead of mood, and the ticked characters' portraits, pictures and likeness rules. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. The storyline step shows the hero and supporting characters as cards with no text inputs: picture, name, role, where the look comes from, and **New** for story-invented ones (cleared once edited or drawn). The Cast is the source of truth; story-invented characters join it at once with the story's description. A card opens that character's editor with **Back to story**. Cards offer **Remove from story**, **+ Add from Cast** and **+ New character**. A Cast rename is written into the title, synopsis and scenes. Every cast member, mentioned or not, is offered on every page's tick list, with the hero fixed. A **Title page** card heads the scene list with its own ticks (default: the first villain), a **Redraw title page** button (one image, latest comic only) and **What was sent**. The cover request sends page 1 as a style guide (same art style, linework and colouring; no copied composition or lettering), the chosen style prompt ahead of mood, and the ticked characters' portraits, pictures and likeness rules. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
@@ -649,47 +649,137 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
-/** A storyline row of a character with a picture shows no looks box. The box keeps its text. */
-export function showPictureLook(row, pictured) {
-  row.querySelector('[data-field="description"]').classList.toggle('hidden', pictured);
-  row.querySelector('[data-picture-look]').classList.toggle('hidden', !pictured);
+// ---- Step 2's cards. Nothing is typed on them: a character is edited on their own screen.
+
+const BADGE = 'shrink-0 text-[10px] px-1.5 py-0.5 rounded border';
+
+// Where a character's look comes from, in one line.
+function lookLine(member) {
+  const changed = (member.changes || []).map((text) => ` · ${text}`).join('');
+  if (member.photo) return `${isLocked(member) ? 'Real likeness from picture' : 'From picture'}${changed}`;
+  const description = (member.description || '').trim();
+  if (!description) return `No description yet${changed}`;
+  const source = member.fromStory?.description === member.description ? 'From the story' : 'Your description';
+  return `${source}: ${description}${changed}`;
 }
 
-export function renderCharacters(list) {
-  const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
-  linkRows(list);
-  document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
-    <div data-character data-cast-id="${escapeHtml(c.id)}" class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
-      <div class="flex gap-2">
-        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
-        <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
-          ${CHARACTER_ROLES.map((role) => `<option value="${role}"${role === roleOf(c.role) ? ' selected' : ''}>${ROLE_LABELS[role]}</option>`).join('')}
-        </select>
-        <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
-      </div>
-      <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
-      <p data-picture-look class="hidden text-[11px] text-zinc-400">Their look comes from their picture.</p>
-    </div>
-  `).join('');
-  document.querySelectorAll('#draftCharacterList [data-character]').forEach((row, i) => {
-    showPictureLook(row, looksFromPicture(memberById(list[i].id) || castMember(list[i].name)));
-  });
+function heroLine() {
+  const hero = state.hero;
+  const changed = Object.values(hero?.changes || {}).flat().filter((v) => typeof v === 'string' && v).map((text) => ` · ${text}`).join('');
+  if (hero?.originalImage) return `${hero.keepRealistic ? 'Real likeness from picture' : 'From picture'}${changed}`;
+  return `Your description: ${storyCharacters().hero.description}${changed}`;
 }
 
-export function addCharacter() {
-  if (!state.draftScript) return;
+// A portrait, else a picture, else an initial. Returns the box; the picture is set afterwards.
+const face = (name, src) => (src
+  ? '<img alt="" class="w-full h-full object-cover" />'
+  : escapeHtml([...String(name || '').trim()][0]?.toUpperCase() || '?'));
+
+const card = (member) => `
+  <div data-character data-cast-id="${escapeHtml(member.id)}" class="rounded-xl border border-white/10 bg-black/20 overflow-hidden">
+    <button type="button" data-edit-member class="w-full min-h-[64px] flex items-center gap-3 p-2 text-left hover:bg-white/5">
+      <span data-face aria-hidden="true" class="w-14 h-14 shrink-0 rounded-xl border border-white/10 overflow-hidden bg-black/40 flex items-center justify-center text-lg font-semibold text-zinc-500">${face(member.name, member.portrait || member.photo)}</span>
+      <span class="min-w-0 flex-1">
+        <span class="flex flex-wrap items-center gap-1.5">
+          <span data-name class="min-w-0 break-words text-sm font-semibold text-white">${escapeHtml(member.name || 'Unnamed character')}</span>
+          <span data-role class="${BADGE} border-[#7C5CFC]/30 bg-[#7C5CFC]/15 text-[#d8b4fe]">${ROLE_LABELS[roleOf(member.role)]}</span>
+          ${isNewFromStory(member) ? `<span data-new class="${BADGE} border-amber-400/40 bg-amber-400/20 text-amber-200 font-semibold">New</span>` : ''}
+        </span>
+        <span data-look class="mt-0.5 line-clamp-3 break-words text-[11px] text-zinc-400">${escapeHtml(lookLine(member))}</span>
+      </span>
+      <span aria-hidden="true" class="pr-1 text-zinc-500">›</span>
+    </button>
+    <button type="button" data-remove-member class="w-full min-h-[44px] border-t border-white/5 text-[11px] text-rose-300 hover:bg-rose-500/10">Remove from story</button>
+  </div>`;
+
+// “+ Add from Cast” is open.
+let picking = false;
+
+function picker(rows) {
+  const inStory = new Set(rows.map((r) => r.id));
+  const others = state.cast.filter((m) => m.name.trim() && !inStory.has(m.id));
+  if (!others.length) return '<p class="text-[11px] text-zinc-500">Everyone in your Cast is in this story.</p>';
+  return `<div role="group" aria-label="Add from Cast" class="flex flex-wrap gap-1.5">${others.map((m) => `
+    <button type="button" data-add-member="${escapeHtml(m.id)}" class="min-h-[44px] max-w-full break-words rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-3 text-xs text-white">${escapeHtml(m.name.trim())}</button>`).join('')}
+  </div>`;
+}
+
+// Draws into `box` only when something it shows has changed, so that a tap is not lost to a redraw.
+function fill(box, html, pictures) {
+  const shown = JSON.stringify([html, pictures.map((p) => p && `${p.length}:${p.slice(-64)}`)]);
+  if (box.dataset.shown === shown && box.childNodes.length) return;
+  box.dataset.shown = shown;
+  box.innerHTML = html;
+  // Set afterwards, so that whole pictures are not written into the markup.
+  const sources = pictures.filter(Boolean);
+  box.querySelectorAll('img').forEach((img, i) => { img.src = sources[i]; });
+}
+
+/** Draws the hero's card and one for each supporting character, as the draft and cast are now. */
+export function renderStoryCards() {
+  const list = document.getElementById('draftCharacterList');
+  if (!list) return;
+  const draft = state.draftScript;
+  const heroName = document.getElementById('draftHeroName');
+  const heroDesc = document.getElementById('draftHeroDesc');
+  const heroFace = document.getElementById('draftHeroFace');
+  const options = document.getElementById('castPicker');
+  if (!draft) {
+    picking = false;
+    for (const el of [list, heroName, heroDesc, heroFace, options]) el?.replaceChildren();
+    return;
+  }
+  const name = storyCharacters().hero.name;
+  if (heroName) heroName.textContent = name;
+  if (heroDesc) heroDesc.textContent = heroLine();
+  if (heroFace) fill(heroFace, face(name, state.hero?.image), [state.hero?.image || null]);
+  const members = draft.characters.supporting.map((row) => memberById(row.id)).filter(Boolean);
+  fill(list, members.map(card).join(''), members.map((m) => m.portrait || m.photo || null));
+  if (options) fill(options, picking ? picker(draft.characters.supporting) : '', []);
+  document.getElementById('addFromCastBtn')?.setAttribute('aria-expanded', String(picking));
+}
+
+/** Brings the cards up to date after the draft's characters or the cast were changed elsewhere. */
+export function renderCharacters() {
   syncDraftFromInputs();
-  state.draftScript.characters.supporting.push({ name: '', role: 'other', description: '' });
-  renderCharacters(state.draftScript.characters.supporting);
+  renderStoryCards();
+}
+
+/** Takes the character out of the story. They stay in the Cast, and a new draft leaves them out. */
+export function removeFromStory(id) {
+  const draft = state.draftScript;
+  if (!draft) return;
+  draft.characters.supporting = draft.characters.supporting.filter((r) => r.id !== id);
+  draft.removed = [...new Set([...(draft.removed || []), id])];
   updateComicGate();
 }
 
-export function removeCharacter(index) {
-  if (!state.draftScript) return;
-  syncDraftFromInputs();
-  state.draftScript.characters.supporting.splice(index, 1);
-  renderCharacters(state.draftScript.characters.supporting);
+export function addFromCast(id) {
+  const draft = state.draftScript;
+  const member = memberById(id);
+  if (!draft || !member || draft.characters.supporting.some((r) => r.id === id)) return;
+  const name = member.name.trim();
+  draft.characters.supporting.push({ id, name, written: name, role: roleOf(member.role), description: member.description || '' });
+  draft.removed = (draft.removed || []).filter((other) => other !== id);
+  picking = false;
   updateComicGate();
+}
+
+/** A tap anywhere among the step 2 characters. */
+export function onStoryCharactersClick(event) {
+  const button = event.target.closest('button');
+  if (!button || !state.draftScript) return;
+  const id = button.closest('[data-cast-id]')?.dataset.castId;
+  if (button.matches('[data-edit-hero]')) editHero();
+  else if (button.matches('[data-edit-member]')) editCharacter(id);
+  else if (button.matches('[data-remove-member]')) removeFromStory(id);
+  else if (button.matches('[data-add-member]')) addFromCast(button.dataset.addMember);
+  else if (button.id === 'addFromCastBtn') { picking = !picking; renderStoryCards(); }
+  else if (button.id === 'newStoryCharacterBtn') {
+    picking = false;
+    expectNewCharacter();
+    newCharacter();
+  }
 }
 
 const key = (name) => name.trim().toLowerCase();
@@ -716,24 +806,38 @@ function looksRule(members) {
   return `In the synopsis and in panel actions, do not describe the appearance (hair, face, build, clothes, colours) of the hero${others}.`;
 }
 
-// The model's characters with the project's cast in them. The cast's own name, role and description win.
-function withCast(supporting, members) {
+// The model's characters with the project's cast in them. Whoever is in the cast keeps the cast's name, role,
+// description and picture; the rest join it, marked as new.
+function withCast(supporting, members, disposable) {
   const waiting = [...members];
   const take = (name) => {
     const at = waiting.findIndex((m) => key(m.name) === key(name) || key(cleanPromptForSafety(m.name, 'Character name').cleaned) === key(name));
     return at < 0 ? null : waiting.splice(at, 1)[0];
   };
-  const row = (m, drafted = '') => {
-    // A look is only made up for someone who has no picture to contradict.
-    const description = m.description || (m.photo || m.portrait ? '' : drafted);
-    if (description !== m.description) updateMember(m.id, { description });
-    return { id: m.id, name: m.name.trim(), role: roleOf(m.role), description };
+  const unused = new Set(disposable);
+  const rows = [];
+  const add = (m) => {
+    if (rows.some((r) => r.id === m.id)) return;
+    const name = m.name.trim();
+    rows.push({ id: m.id, name, written: name, role: roleOf(m.role), description: m.description || '' });
   };
-  const listed = supporting.map((c) => {
-    const member = take(c.name);
-    return member ? row(member, c.description) : c;
-  });
-  return [...listed, ...waiting.map((m) => row(m))];
+  for (const c of supporting) {
+    const member = take(c.name) || castMember(c.name);
+    if (!member) {
+      add(addStoryMember({ name: c.name, role: c.role, description: c.description }));
+    } else if (unused.delete(member.id)) {
+      // Made up by an earlier draft and never touched: this draft describes them afresh.
+      const fresh = { name: member.name, role: c.role, description: c.description };
+      updateMember(member.id, { ...fresh, fromStory: fresh });
+      add(memberById(member.id));
+    } else {
+      add(member);
+    }
+  }
+  waiting.forEach(add);
+  // The others an earlier draft made up, and nobody has touched, were that draft's alone.
+  for (const id of unused) removeMember(id);
+  return rows;
 }
 
 // What both requests say about the comic being made.
@@ -778,7 +882,10 @@ export async function draftStoryline() {
     const safePrompt = cleanPromptForSafety(prompt, 'Story plot').cleaned;
     // Anything still being typed on the storyline screen reaches the cast first.
     syncDraftFromInputs();
-    const members = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name));
+    const removed = state.draftScript?.removed || [];
+    const others = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name) && !removed.includes(c.id));
+    const members = others.filter((c) => !isNewFromStory(c));
+    const disposable = others.filter(isNewFromStory).map((c) => c.id);
 
     const sys = `Output STRICT JSON only. Plan the storyline of a ${state.pageCount}-page manga starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). ${brief()}
 Give only the title, synopsis and characters. Do not write pages, panels or scenes yet.
@@ -794,11 +901,12 @@ ${looksRule(members)}${castBrief(members)}`;
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
     const supporting = withCast([parsed.characters?.supporting || []].flat().map(character)
-      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members);
+      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members, disposable);
     document.getElementById('draftTitleInput').value = title;
     document.getElementById('draftSynopsisInput').value = synopsis;
-    renderCharacters(supporting);
-    state.draftScript = { title, synopsis, characters: { hero: character(parsed.characters?.hero), supporting }, pages: [], scenesKey: null };
+    const kept = removed.filter((id) => !supporting.some((r) => r.id === id));
+    state.draftScript = { title, synopsis, characters: { hero: character(parsed.characters?.hero), supporting }, pages: [], scenesKey: null, removed: kept };
+    picking = false;
     document.getElementById('scenePreviewList').innerHTML = '';
     setStoryStep(2);
   });
@@ -1274,15 +1382,82 @@ export function linkRows(rows) {
   }
 }
 
-/** Copies what was changed in the storyline rows to the cast. A name being retyped is never cleared. */
-export function applyRowEdits(before, after) {
-  for (const row of after) {
-    const old = row.id && before.find((r) => r.id === row.id);
-    if (!old || !memberById(row.id)) continue;
-    const changes = Object.fromEntries(['name', 'role', 'description']
-      .filter((field) => row[field] !== old[field] && (field !== 'name' || row.name))
-      .map((field) => [field, row[field]]));
-    if (Object.keys(changes).length) updateMember(row.id, changes);
+/** True for a character the story made up that nobody has edited or drawn since: shown as "New". */
+export const isNewFromStory = (c) => Boolean(c?.fromStory && !c.photo && !c.portrait && !c.changes?.length
+  && ['name', 'role', 'description'].every((field) => c[field] === c.fromStory[field]));
+
+/** Adds a character the story made up to the cast, as one described in words. */
+export function addStoryMember({ name, role, description }) {
+  return addMember({ name, role, description, mode: 'text', fromStory: { name, role, description } });
+}
+
+/**
+ * The storyline's rows brought up to date with the cast, which is the truth about every character. A row of a
+ * deleted member goes. A row that never had a member (a project saved earlier) is given one. `row.written`
+ * is the name the story's own text uses, which followRenames brings up to date.
+ */
+export function refreshRows(rows) {
+  const named = rows.filter((row) => row.written || String(row.name || '').trim());
+  linkRows(named);
+  const used = new Set();
+  const kept = named.filter((row) => {
+    let member = memberById(row.id);
+    if (!member) {
+      if (row.written) return false;
+      const known = castMember(row.name);
+      if (known && !named.some((other) => other.id === known.id)) {
+        row.id = known.id;
+        member = known;
+      } else {
+        member = addMember({ id: row.id, name: row.name.trim(), role: row.role || 'other', description: row.description || '' });
+      }
+    }
+    if (used.has(member.id)) return false;
+    used.add(member.id);
+    row.written ||= String(row.name || '').trim() || member.name.trim();
+    // A name being retyped on the Cast screen is never cleared.
+    if (member.name.trim()) row.name = member.name.trim();
+    row.role = member.role || 'other';
+    row.description = member.description || '';
+    return true;
+  });
+  // The same list when nothing left it, as others may be holding it.
+  return kept.length === rows.length ? rows : kept;
+}
+
+const ARTICLE = /^(the|a|an)\s+/i;
+const TITLE = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|captain|capt|king|queen|prince|princess|uncle|aunt|auntie|grandma|grandpa|granny|sensei|master|officer|detective|general|sergeant|old|young|little|big)\.?\s+)+/i;
+// What a script calls someone for short. "The Shadow King" is not called "Shadow".
+const shortName = (name) => (ARTICLE.test(name) ? name : name.replace(TITLE, '').split(/\s+/)[0] || name);
+const literal = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wholeWord = (value) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(value)
+  ? literal(value)
+  : `(?<![\\p{L}\\p{N}])${literal(value)}(?![\\p{L}\\p{N}])`);
+
+/** Puts characters' new names into the title, synopsis and scenes. `others` are names to be left alone. */
+export function followRenames(draft, renames, others) {
+  const words = new Map();
+  const put = (from, to) => {
+    words.set(from, to);
+    words.set(from.toUpperCase(), to.toUpperCase());
+  };
+  // Longer names that hold an old one are matched first and left as they are.
+  for (const name of [...others, ...renames.map((r) => r.to)].filter(Boolean)) put(name, name);
+  const shared = (short) => others.some((name) => shortName(name) === short);
+  for (const { from, to } of renames) {
+    const short = shortName(from);
+    if (short !== from && short.length > 1 && !shared(short) && !words.has(short)) put(short, shortName(to));
+  }
+  for (const { from, to } of renames) put(from, to);
+  const pattern = new RegExp([...words.keys()].sort((a, b) => b.length - a.length).map(wholeWord).join('|'), 'gu');
+  const swap = (value) => (typeof value === 'string' ? value.replace(pattern, (found) => words.get(found)) : value);
+  draft.title = swap(draft.title);
+  draft.synopsis = swap(draft.synopsis);
+  for (const page of draft.pages || []) {
+    for (const panel of page.panels || []) {
+      for (const field of ['action', 'dialogue']) if (field in panel) panel[field] = swap(panel[field]);
+      if (panel.characters) panel.characters = [panel.characters].flat().map(swap);
+    }
   }
 }
 ```
@@ -1321,7 +1496,7 @@ export function listCharacters() {
   return [...state.cast, ...storyOnly].map((c) => entry(c.id));
 }
 
-/** Copies anything typed on the storyline screen to the cast. */
+/** Brings the storyline's characters up to date with the cast. */
 export const readStoryline = () => syncDraftFromInputs();
 
 /**
@@ -1356,28 +1531,6 @@ export function joinStoryRow(id) {
   state.draftScript.characters.supporting = rows().filter((r) => r.id !== id);
   Object.assign(other, { id, name: member.name, role: member.role, description });
   showRows();
-}
-
-/** The same, for a name typed on the storyline screen. Changes the row's fields in place, to keep the focus. */
-export function linkStoryRow(element) {
-  const name = element.querySelector('[data-field="name"]').value;
-  const member = castMember(name);
-  if (!member || memberById(element.dataset.castId)) return;
-  if (element.parentElement.querySelector(`[data-cast-id="${CSS.escape(member.id)}"]`)) return;
-  element.dataset.castId = member.id;
-  const description = element.querySelector('[data-field="description"]');
-  // The text kept for a character with a picture is not to be replaced by what this row held.
-  if (!description.value.trim() || (looksFromPicture(member) && member.description)) {
-    description.value = member.description;
-    element.querySelector('[data-field="role"]').value = member.role;
-  }
-  showPictureLook(element, looksFromPicture(member));
-  syncDraftFromInputs();
-  updateMember(member.id, {
-    role: element.querySelector('[data-field="role"]').value,
-    description: description.value.trim(),
-  });
-  updateComicGate();
 }
 
 /** Removes the character from the cast and from the storyline. */

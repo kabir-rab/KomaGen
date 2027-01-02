@@ -1,9 +1,9 @@
 // What the Cast screen does: lists, edits and draws supporting characters, keeping the storyline in step.
 import { state } from './state.js';
-import { addMember, applyPortraitEdit, castMember, isLocked, isOutdated, looksFromPicture, memberById, removeMember, undoPortraitEdit, updateMember } from './castStore.js';
+import { addMember, applyPortraitEdit, castMember, isLocked, isOutdated, memberById, removeMember, undoPortraitEdit, updateMember } from './castStore.js';
 import { castList, createPortrait, editPortrait } from './castArt.js';
 import { syncDraftFromInputs, updateComicGate } from './gates.js';
-import { renderCharacters, showPictureLook } from './storyDraft.js';
+import { renderCharacters } from './storyDraft.js';
 import { HAIR_COLOR_LABELS, HAIR_STYLE_LABELS, OUTFIT_LABELS, SKIN_COLOR_LABELS } from './avatar.js';
 import { editInstructions, petInstructions } from './likeness.js';
 import { hideLoaderOverlay, showLoaderOverlay } from './loader.js';
@@ -38,7 +38,7 @@ export function listCharacters() {
   return [...state.cast, ...storyOnly].map((c) => entry(c.id));
 }
 
-/** Copies anything typed on the storyline screen to the cast. */
+/** Brings the storyline's characters up to date with the cast. */
 export const readStoryline = () => syncDraftFromInputs();
 
 /**
@@ -73,28 +73,6 @@ export function joinStoryRow(id) {
   state.draftScript.characters.supporting = rows().filter((r) => r.id !== id);
   Object.assign(other, { id, name: member.name, role: member.role, description });
   showRows();
-}
-
-/** The same, for a name typed on the storyline screen. Changes the row's fields in place, to keep the focus. */
-export function linkStoryRow(element) {
-  const name = element.querySelector('[data-field="name"]').value;
-  const member = castMember(name);
-  if (!member || memberById(element.dataset.castId)) return;
-  if (element.parentElement.querySelector(`[data-cast-id="${CSS.escape(member.id)}"]`)) return;
-  element.dataset.castId = member.id;
-  const description = element.querySelector('[data-field="description"]');
-  // The text kept for a character with a picture is not to be replaced by what this row held.
-  if (!description.value.trim() || (looksFromPicture(member) && member.description)) {
-    description.value = member.description;
-    element.querySelector('[data-field="role"]').value = member.role;
-  }
-  showPictureLook(element, looksFromPicture(member));
-  syncDraftFromInputs();
-  updateMember(member.id, {
-    role: element.querySelector('[data-field="role"]').value,
-    description: description.value.trim(),
-  });
-  updateComicGate();
 }
 
 /** Removes the character from the cast and from the storyline. */

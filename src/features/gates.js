@@ -3,7 +3,9 @@ import { state } from './state.js';
 import { addLog } from './console.js';
 import { sanitizeHeroName, scanTextSafety } from './safety.js';
 import { renderScenePreview } from './comic.js';
-import { applyRowEdits } from './castStore.js';
+import { followRenames, refreshRows } from './castStore.js';
+import { renderStoryCards } from './storyDraft.js';
+import { includeNewCharacters } from './roster.js';
 
 export function hasHeroBase() {
   return Boolean(state.hero?.image);
@@ -17,25 +19,59 @@ export const roleOf = (value) => {
   return CHARACTER_ROLES.includes(role) ? role : 'other';
 };
 
-/** Copies the step 2 fields into the draft. The fields are the truth, even when left empty. */
+// What the scenes are written from, with every character under the name the story's text uses. Looks are not
+// part of it: they only affect drawing, so changing them never means writing the scenes again.
+function keyOf(draft) {
+  const supporting = (draft?.characters?.supporting || [])
+    .map((c) => ({ name: c.written || c.name, role: c.role }))
+    .filter((c) => c.name);
+  const cast = { hero: { name: sanitizeHeroName(state.hero?.name || 'Hero').name }, supporting };
+  return JSON.stringify([draft?.synopsis, cast, state.pageCount, state.genreId, state.styleId, state.isRTL]);
+}
+
+// Keys saved earlier also held the hero's description.
+function upgradeKey(draft) {
+  if (!draft.scenesKey) return;
+  const parts = JSON.parse(draft.scenesKey);
+  if (parts[1]?.hero?.description === undefined) return;
+  delete parts[1].hero.description;
+  draft.scenesKey = JSON.stringify(parts);
+}
+
+const onStoryScreen = () => document.getElementById('tab-create')?.classList.contains('hidden') === false;
+
+// Names changed on the Cast screen reach the story's text once the story is on show again, not while they are
+// still being typed. Scenes that were current stay so, as their text is changed with them.
+function applyRenames(draft) {
+  const rows = draft.characters.supporting;
+  const renames = rows.filter((r) => r.name && r.written && r.written !== r.name).map((r) => ({ from: r.written, to: r.name, row: r }));
+  if (!renames.length) return;
+  const current = draft.scenesKey === keyOf(draft);
+  const others = [state.hero?.name, ...state.cast.map((c) => c.name.trim())]
+    .filter((name) => name && !renames.some((r) => r.to === name));
+  followRenames(draft, renames, others);
+  for (const { row, to } of renames) row.written = to;
+  if (current) draft.scenesKey = keyOf(draft);
+  for (const [id, value] of [['draftTitleInput', draft.title], ['draftSynopsisInput', draft.synopsis]]) {
+    const el = document.getElementById(id);
+    if (el) el.value = value || '';
+  }
+}
+
+/** Copies the typed title and synopsis into the draft, and brings its characters up to date with the cast. */
 export function syncDraftFromInputs() {
   const draft = state.draftScript;
   if (!draft) return;
   const titleEl = document.getElementById('draftTitleInput');
   const synEl = document.getElementById('draftSynopsisInput');
-  const list = document.getElementById('draftCharacterList');
+  // The fields are the truth, even when left empty.
   if (titleEl) draft.title = titleEl.value.trim();
   if (synEl) draft.synopsis = synEl.value.trim();
-  if (list) {
-    const before = draft.characters.supporting;
-    draft.characters.supporting = [...list.querySelectorAll('[data-character]')].map((row) => ({
-      ...(row.dataset.castId ? { id: row.dataset.castId } : {}),
-      name: row.querySelector('[data-field="name"]').value.trim(),
-      role: roleOf(row.querySelector('[data-field="role"]')?.value),
-      description: row.querySelector('[data-field="description"]').value.trim()
-    }));
-    applyRowEdits(before, draft.characters.supporting);
-  }
+  upgradeKey(draft);
+  draft.characters.supporting = refreshRows(draft.characters.supporting);
+  if (!onStoryScreen()) return;
+  includeNewCharacters();
+  applyRenames(draft);
 }
 
 /** The cast as it would be sent now: the app's hero, then every supporting character with a name. */
@@ -53,12 +89,7 @@ export function storyCharacters() {
 /** Everything the scenes are written from. Scenes made from a different value are stale. */
 export function sceneKey() {
   syncDraftFromInputs();
-  const { synopsis } = state.draftScript || {};
-  const { hero, supporting } = storyCharacters();
-  // The title is lettered by the app and a supporting character's looks only affect drawing, so neither
-  // means writing the scenes again. Rows' ids change nothing in the story.
-  const cast = { hero, supporting: supporting.map(({ name, role }) => ({ name, role })) };
-  return JSON.stringify([synopsis, cast, state.pageCount, state.genreId, state.styleId, state.isRTL]);
+  return keyOf(state.draftScript);
 }
 
 /** True only when there are scenes and nothing they were written from has changed. */
@@ -72,16 +103,13 @@ export function ensureDraftPages() {
   return hasStoryDraft();
 }
 
-/** Step 2's hero line, stale warning and button label. */
+/** Step 2's characters, stale warning and button label. */
 function updateStorylineStatus() {
+  syncDraftFromInputs();
+  renderStoryCards();
   const draft = state.draftScript;
   const fresh = hasStoryDraft();
   const stale = Boolean(draft?.pages?.length) && !fresh;
-  const hero = draft ? storyCharacters().hero : null;
-  const nameEl = document.getElementById('draftHeroName');
-  const descEl = document.getElementById('draftHeroDesc');
-  if (nameEl) nameEl.textContent = hero?.name || '';
-  if (descEl) descEl.textContent = hero?.description || '';
   document.getElementById('sceneStaleNote')?.classList.toggle('hidden', !stale);
   const btn = document.getElementById('createScenesBtn');
   if (btn && !btn.disabled) {
