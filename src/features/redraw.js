@@ -1,7 +1,7 @@
 // What changed since the latest comic version, so that only those pages are drawn again.
 // Each comic records keys (short fingerprints) of what it was drawn from; see addComic in comic.js.
 import { charactersOnPage, portraitCast } from './castArt.js';
-import { savedPortrait } from './castStore.js';
+import { castMember, isLocked, memberById, savedPortrait } from './castStore.js';
 import { roleOf } from './gates.js';
 import { isPrintQuality } from './pageFormat.js';
 import { state } from './state.js';
@@ -32,7 +32,10 @@ function pageKey(page) {
   const panels = (page.panels || []).map((p) => [p.camera, p.action, p.dialogue].map((v) => String(v || '').trim()));
   const cast = charactersOnPage(page, named(), state.hero?.name || '').map((c) => {
     const portrait = savedPortrait(c.name);
-    return [c.name, roleOf(c.role), String(c.description || '').trim(), portrait && hash(portrait)];
+    const member = memberById(c.id) || castMember(c.name);
+    // A real picture outranks the description, so only the picture counts then.
+    const look = isLocked(member) ? { photo: hash(member.photo) } : String(c.description || '').trim();
+    return [c.name, roleOf(c.role), look, portrait && hash(portrait)];
   });
   return hash([panels, cast]);
 }

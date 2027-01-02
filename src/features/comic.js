@@ -1,4 +1,4 @@
-import { keepPortrait, savedPortrait } from './castStore.js';
+import { castMember, isLocked, keepPortrait, memberById, savedPortrait } from './castStore.js';
 import { addComic, saveActive, tagStory } from './projects.js';
 import { comicTitle, drawnKeys, redrawPlan } from './redraw.js';
 import { realisticPageRule } from './likeness.js';
@@ -324,8 +324,11 @@ async function makeComic(plan) {
       setLoaderProgress(done++, steps, plan ? `Redrawing page ${idx + 1} (${redraw.indexOf(idx) + 1} of ${redraw.length})` : `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
       const present = charactersOnPage(p, cast, heroName);
-      for (const { name } of present) {
+      for (const { id, name } of present) {
         if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+        // The same member that castRule writes the likeness rules for.
+        const member = memberById(id) || castMember(name);
+        if (isLocked(member)) parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
       }
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });

@@ -6,9 +6,9 @@ const plain = 'w-full min-h-[44px] rounded-xl bg-white/10 hover:bg-white/15 bord
 const card = 'bg-[#141418] border border-white/10 rounded-2xl p-4 space-y-3';
 const danger = 'w-full min-h-[44px] rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300';
 
-export default function CharacterEditor({ editing, character, styleName, heroName, others, onType, onMode, onChoosePicture, onRemovePhoto, onLikeness, onDraw, onView, onDelete, onBack }) {
-  const { form, wantsPicture, note, created } = editing;
-  const { photo = null, portrait = null, keepLikeness = true, outdated = false } = character || {};
+export default function CharacterEditor({ editing, character, styleName, heroName, others, onType, onMode, onChoosePicture, onRemovePhoto, onLikeness, onDraw, onChangeText, onApply, onUndo, onView, onDelete, onBack }) {
+  const { form, wantsPicture, note, created, change = '' } = editing;
+  const { photo = null, portrait = null, keepLikeness = true, outdated = false, locked = false, changes = [], history = [] } = character || {};
   const name = form.name.trim();
   const same = (other) => name && other.trim().toLowerCase() === name.toLowerCase();
   const clash = same(heroName) ? 'That is your hero’s name. Choose another.'
@@ -33,8 +33,9 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
         </label>
         <label className="block text-xs text-zinc-400">
           How they look
-          <textarea id="castDesc" rows={3} value={form.description} onChange={(e) => onType('description', e.target.value)} placeholder="Hair, face, build, clothes, colours" className={`${field} resize-none`} />
+          <textarea id="castDesc" rows={3} aria-describedby={locked ? 'castDescLocked' : undefined} value={form.description} onChange={(e) => onType('description', e.target.value)} placeholder="Hair, face, build, clothes, colours" className={`${field} resize-none`} />
         </label>
+        {locked && <p id="castDescLocked" className="text-[11px] text-amber-200">Their picture decides how they look, so this text is not sent when they are drawn. To change something, use “Describe changes” under their portrait.</p>}
       </div>
 
       <div className={card}>
@@ -83,6 +84,30 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
         </button>
         <p className="text-[11px] text-zinc-500">{name ? `Drawn in your project’s art style: ${styleName}.` : 'Give them a name first.'}</p>
         {note && <p role="alert" className="text-[11px] text-rose-300">{note}</p>}
+        {portrait && (
+          <div className="space-y-2 pt-3 border-t border-white/10">
+            <label className="block text-xs text-zinc-400">
+              Describe changes
+              <textarea id="castChange" rows={2} maxLength={300} value={change} onChange={(e) => onChangeText(e.target.value)} placeholder="e.g. remove the pet, make the pet a bit chubbier, change the hair colour to red" className={`${field} resize-none`} />
+            </label>
+            <button type="button" id="castChangeBtn" disabled={!name || outdated || !change.trim()} onClick={onApply} className="w-full min-h-[44px] rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold">
+              Apply changes (1 image)
+            </button>
+            <p className="text-[11px] text-zinc-500">
+              {outdated ? 'Redraw the portrait first, then describe your changes.'
+                : locked ? 'Only what you ask for changes. The rest of their likeness is kept.' : 'Only what you ask for changes.'}
+            </p>
+            {changes.length > 0 && (
+              <div className="text-[11px] text-zinc-400">
+                <p>Changes made (kept when you redraw):</p>
+                <ul id="castChanges" className="list-disc pl-4">
+                  {changes.map((text, i) => <li key={i} className="break-words">{text}</li>)}
+                </ul>
+              </div>
+            )}
+            {history.length > 0 && <button type="button" id="castUndoBtn" onClick={onUndo} className={plain}>Undo last change (free)</button>}
+          </div>
+        )}
       </div>
 
       <button type="button" id="castDoneBtn" onClick={onBack} className={plain}>Done</button>

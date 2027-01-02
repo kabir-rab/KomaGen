@@ -86,3 +86,31 @@ export function realisticPageRule(style, changes) {
     : '';
   return `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build${list ? ', except for the changes listed below' : ''}. Keep them identical in every panel, angle and expression.${override} ${scope(c)}${lock(c)} ${renderStyle(style)}`;
 }
+
+// ---- Supporting characters: the same promise as for the hero, but the subject may be a person or an animal.
+
+const quoted = (changes) => (changes || []).filter(Boolean).map((text) => `"${text}"`).join('; ');
+
+// Typed changes can name anything, so they outrank the rules.
+function castLock(changes) {
+  const scope = quoted(changes) ? 'The following rules apply only to what the requested changes do not explicitly alter; face shape and facial features stay the same unless a change names them. ' : '';
+  return `${scope}Do NOT stylize, reshape, beautify or idealize any feature. Keep realistic proportions. Match the subject in the picture exactly. For a person: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose; lips and mouth; ears; skin tone, apparent age, wrinkles, moles, scars and glasses; hairstyle, hairline, thinning areas, hair colour and facial hair; body shape, build, weight and height proportions. For an animal: the same species and breed, head shape, muzzle, eyes and eye colour, ears, coat length, colours and markings, body shape, size and tail; never make it human, and give it no clothes it is not wearing. A colour change recolours the existing hair or fur only: same length, cut and hairline, and no added hair. No enlarged anime eyes, no pointed chin, no tiny nose. Add nothing that is not there.`;
+}
+
+/** A first drawing (or a redraw) from the user's picture, keeping any changes already asked for. */
+export const castPhotoPrompt = (name, style, changes, guard) => {
+  const asked = quoted(changes);
+  return `Character reference portrait for a comic. The attached picture shows ${name}, who may be a person or an animal. Redraw exactly this subject as an illustrated comic character, instantly recognisable to someone who knows them: facing the viewer, on a plain light grey background with no scenery. Show as much of the body as the picture shows (the whole body only if the picture shows it), and draw only this ONE subject.${asked ? ` Apply these changes the user asked for, and no others: ${asked}.` : ''} ${castLock(changes)} Where something is not visible in the picture, keep it consistent with what is. ${renderStyle(style)} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks or speech bubbles. ${guard}`;
+};
+
+/** `now` is the change being asked for; `prior` holds earlier ones. With `locked`, the user's picture is sent second. */
+export function castEditPrompt(name, style, now, prior, locked, guard) {
+  const kept = quoted(prior);
+  return `Edit the first image, the comic character ${name}.${locked ? ' The second image is the real picture and is the authority on likeness for everything that has not been changed.' : ''} Change ONLY this: "${now}". Everything not named in that change stays identical to the first image, including face, body, pose, framing, background and art style.${kept ? ` Earlier changes already in the first image stay unless this one replaces them: ${kept}.` : ''} ${locked ? `${castLock([...(prior || []), now])} ` : ''}${renderStyle(style)} ${guard}`;
+}
+
+/** What a comic page is told about a character whose real picture is attached. */
+export function castPageRule(name, changes) {
+  const asked = quoted(changes);
+  return `CRITICAL LIKENESS: ${name} is real. The image labelled "Real picture of ${name}" is the authority on their face, hair or fur, markings and build${asked ? `, except for these changes the user made, which override the picture (follow the reference portrait for them): ${asked}` : ''}. Keep them identical in every panel, angle and expression. ${castLock(changes)}`;
+}

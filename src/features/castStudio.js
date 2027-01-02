@@ -1,11 +1,12 @@
 // What the Cast screen does: lists, edits and draws supporting characters, keeping the storyline in step.
 import { state } from './state.js';
-import { addMember, castMember, isOutdated, memberById, removeMember, updateMember } from './castStore.js';
-import { castList, createPortrait } from './castArt.js';
+import { addMember, applyPortraitEdit, castMember, isLocked, isOutdated, memberById, removeMember, undoPortraitEdit, updateMember } from './castStore.js';
+import { castList, createPortrait, editPortrait } from './castArt.js';
 import { syncDraftFromInputs, updateComicGate } from './gates.js';
 import { renderCharacters } from './storyDraft.js';
 import { hideLoaderOverlay, showLoaderOverlay } from './loader.js';
 import { compressDataUrl } from './storage.js';
+import { cleanPromptForSafety } from './safety.js';
 
 const key = (name) => String(name || '').trim().toLowerCase();
 const rows = () => state.draftScript?.characters.supporting;
@@ -21,7 +22,10 @@ const entry = (id) => {
   const member = memberById(id);
   const from = member || rowById(id);
   if (!from) return null;
-  return { photo: null, portrait: null, keepLikeness: true, ...from, inCast: Boolean(member), outdated: isOutdated(member) };
+  return {
+    photo: null, portrait: null, keepLikeness: true, changes: [], history: [],
+    ...from, inCast: Boolean(member), outdated: isOutdated(member), locked: isLocked(member),
+  };
 };
 
 export const getCharacter = entry;
@@ -131,3 +135,26 @@ export async function drawPortrait(id) {
     hideLoaderOverlay();
   }
 }
+
+/** Makes the typed change to the portrait. Resolves false if it was not made; the portrait is then as before. */
+export async function changePortrait(id, text) {
+  syncDraftFromInputs();
+  const character = entry(id);
+  const typed = String(text || '').trim();
+  if (!typed || !character?.name || !character.portrait || character.outdated) return false;
+  showLoaderOverlay(`Changing ${character.name}`);
+  try {
+    const [subject] = castList([character]);
+    const request = cleanPromptForSafety(typed, 'Character change').cleaned;
+    const portrait = await editPortrait(subject, state.styleId, request);
+    // The character may have been removed, or the project closed, while waiting.
+    if (!portrait || memberById(id)?.portrait !== character.portrait) return false;
+    applyPortraitEdit(id, portrait, request);
+    return true;
+  } finally {
+    hideLoaderOverlay();
+  }
+}
+
+/** Goes back to the portrait from before the last change. Costs nothing. */
+export const undoChange = (id) => undoPortraitEdit(id);
