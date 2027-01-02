@@ -84,7 +84,7 @@ const askedFor = (changes) => (changes?.length
 export const portraitPrompt = (character, style, changes) =>
   `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}.${askedFor(changes)} Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 
-/** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
+/** For a picture used only as a reference (Keep realistic features off), which is sent with the request. */
 export const picturePrompt = (character, style, changes) => {
   return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };

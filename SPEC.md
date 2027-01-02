@@ -1,19 +1,19 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.50.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.51.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
 A browser app that turns a hero and a story idea into a short manga, using Google's Gemini API with **the user's own key**. Installable, usable on phones first, and free of any server of its own.
 
-Flow: add a key → make a hero → write a story → render pages → read, export and share.
+Flow: add a key → start a project → make a hero → add a cast (optional) → write a story → choose who is on each page and the title page → make the comic → read, export and share.
 
 ## 2. Technology
 
 - React 18 and Vite 6, Tailwind CSS 3, `vite-plugin-pwa` (Workbox `generateSW`).
 - `jspdf` (export), `pdfjs-dist` legacy build loaded only on import, `lucide` icons.
 - Static hosting under a sub-path (GitHub Pages), so `base: './'` and all asset URLs are relative.
-- React draws the markup once; plain modules change it by element id. A rebuild may use React state throughout, provided behaviour is the same.
+- The Hero, Story, Library and Reader screens are drawn by React once and then changed by element id by plain modules; the Projects and Cast screens use React state. A rebuild may use React state throughout, provided behaviour is the same.
 
 ## 3. Look
 
@@ -23,7 +23,7 @@ Dark only. Background `#0A0A0C`, cards `#141418`, borders white at 10%, accent `
 
 ### Always present
 - **Header:** icon and name "KomaGen" (no version), **Get app** (when it applies), **How it works** (i), **Settings** (cog) with a red count of unread errors.
-- **Bottom navigation:** Projects, Library, Reader. The Hero, Cast and Story screens sit inside a project, under a bar with the project name, a back button and the three screen buttons.
+- **Bottom navigation:** Projects, Library, Reader. The Hero, Cast and Story screens sit inside a project, under a bar with a back button (to the project's home), the project name and the three buttons **Hero**, **Cast** and **Story**. Projects stays highlighted on all three.
 - **Banners:** storage nearly full, content filtered, rate limited (60-second countdown), downloading new version (small ring), update ready. Each can be dismissed or acted on.
 
 ### Loading screen
@@ -33,40 +33,58 @@ Shown at launch: the pencil ring around the app icon, a status line and the vers
 Every wait uses the same **pencil ring**: a pencil draws a ring, which fills instead where the amount of work is known. AI waits show it around a changing emoji, with one changing line and a count such as "Page 2 of 3" (the title is for screen readers only). Importing and building PDFs show the page count and fill the ring. The title page wait and the "Checking…" messages use a small ring. With reduced motion the ring only fades.
 
 ### Key lock screen
-Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again.
+Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again. The Settings dialog stores the key it is given and then checks it: a rejected one locks the app.
 
 ### Install arrow
 After the loading screen, if the app is not installed and can be, an arrow points to the visible **Get app** button with "Install KomaGen" and **Skip**. It never blocks use, hides while a dialog or menu is open, and never returns after Skip, Get app or installing.
 
 ### Projects
-The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". An open project shows its home: 1 Hero, 2 Supporting cast, 3 Story, 4 Comic (versions, **Read**), and the original photo, which can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
+The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". **New project** goes straight to the Hero screen. Opening a card shows its home, with **‹ Projects** (save and close) and **Rename**: 1 Hero (drawing and original photo), 2 Supporting cast (names and pictures), 3 Story (title and progress), 4 Comic (versions, **Read**). The original photo can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
 
 ### Step bar (hero and cast)
-Both editors head with **Name · Mode · Create · Customise**; every step the data allows is tappable, and later steps have **Back to …**. Going back changes nothing until **Generate**. With a drawing, step 3 shows **Keep this one → Customise** and **Generate again (1 image)**. **Undo** also restores the drawing replaced by a redraw (the last five, saved with the project) and never restores a removed photo. The hero's Finalize step sits under Customise.
+Both editors head with four buttons, **Name · Mode · Create · Customise**. The current step is highlighted and numbered, completed steps show a tick, and every step the data allows is tappable. Later steps also have **Back to …**. Going back changes nothing until **Generate**. With a drawing, step 3 says "Portrait kept" and offers **Keep this one → Customise**, and its button reads **Generate again (1 image)**. **Undo** also restores a drawing replaced by a redraw (the last five, saved with the project) and never restores a removed photo. The hero's Finalize step counts as part of Customise.
 
 ### Supporting cast (optional)
-Page and title page rules for a real person or pet limit the art style to linework, shading, colour and background (as for the hero) and require every real subject to be drawn at one level of realism. A portrait from a picture leaves out food and held objects and shows the whole face.
+**List:** "Supporting cast" with, for each character, a picture (portrait, else uploaded picture, else initial; tap to enlarge), name, role and source ("From an uploaded picture", "From a description" or "From the storyline", plus "portrait out of date"); then **+ Add character** and **Continue to story →**. Opening a drawn character goes to step 4; one with a picture, mode or description to step 3; a named one to step 2; a new one to step 1.
 
-List, and a four-step editor that mirrors the hero's: (1) name, role and **Person** or **Pet**; (2) **Text to Character** or **Upload Image**; (3) a description box, or a picture (same warning as the hero; 1024 px) with **Keep realistic features** (on by default), then **Generate** (one image); (4) the hero's quick changes (pets get fur colour and outfit or accessory only), a typed tweak, **Apply Changes**, free **Undo**, redraw, delete. A character with a picture has no description box, on this screen or the storyline, and the written description is never sent, whatever the toggle. With the toggle on, send the picture with the hero's strength of likeness rules, worded for people and animals, without a requested aspect ratio. A change edits the current portrait: send the portrait, then the picture when the toggle is on, asking for only that change, worded as for the hero. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
+**Editor**, mirroring the hero's, with a preview stage above:
+1. Name (at most 40 characters), role (**Villain**, **Ally** or **Other**) and **Person** or **Pet**. A name already used by the hero or another character is warned about.
+2. **Text to Character** or **Upload Image**. Choosing text when there is a picture asks before removing it.
+3. A description box, or a picture (same warning as the hero; 1024 px) with **Keep realistic features** (on by default) and remove photo; then **Generate (1 image)**. The art style used is named.
+4. The hero's quick changes (pets get fur colour and outfit or accessory only), a typed tweak, **Apply Changes / Regenerate**, **Undo last change (free)**, the list of changes made, **Redraw from picture** or **from description (1 image)** and **Done**.
+
+**Delete character** (asks) removes them from the cast and the storyline. A name left empty reverts when the editor closes.
+
+A character with a picture has no description box, and their written description is never sent, whatever the toggle. With the toggle on, send the picture with the hero's strength of likeness rules, worded for people and animals, without a requested aspect ratio. With it off, the picture is a reference that may be stylised. A change edits the current portrait: send the portrait, then the picture when the toggle is on, asking for only that change, worded as for the hero. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. A changed description, picture, setting or art style marks a portrait out of date without redrawing it; redraw it before making further changes.
+
+The Cast is the source of truth for every character. Storyline characters share the cast member's id, so renaming keeps pictures, and a rename is written into the title, synopsis and scenes (whole words; short forms of a name only when no one else shares them) once the story is shown again.
 
 ### Hero, five steps
-A preview stage sits above. A restart button asks, then clears the hero.
+A preview stage sits above, under the step bar. A restart button asks, then clears the hero.
 
 1. **Name.** Empty field. Live safety status ("Safe name" or "Flagged"); nothing shown when empty. **Next** or Enter; an empty name says "Please enter a character name". Trim, remove `<>`, at most 32 characters.
 2. **Creation mode.** **Text to Character** or **Upload Image**.
 3. **Text:** description box (empty, with an example placeholder) and **Generate**. **Photo:** drop zone or tap, upload status line, **Keep realistic features** switch (on by default; a choice lasts until the next fresh start), clear-photo button, **Generate**.
-4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**. Both drop-downs start on "Keep current". An edit sends **only** what was just picked or typed, and picks reset afterwards. A colour-only change keeps cut, length, hairline, thinning areas and adds no hair. A note warns that some styles add hair. **Undo last change** restores the previous hero (until reload).
-5. **Finalise.** **Download / Save** (watermarked PNG), **Tweak More**, **Start Story**, **Start Over**.
+4. **Customise.** Hair style (bob, spiky, long, ponytail), outfit (techwear, uniform, armor, cloak), six hair colours (silver `#E2E8F0`, crimson `#EF4444`, cobalt `#3B82F6`, violet `#A855F7`, obsidian `#18181B`, amber `#F59E0B`), five skin tones (`#FDE2D2`, `#F1C29B`, `#D99B6C`, `#B57449`, `#7D4B2B`). Chosen presets are written into an edit box, before any text the user adds. **Apply Changes / Regenerate** sends an edit; **Finalize Character**. Both drop-downs start on "Keep current". An edit sends **only** what was just picked or typed, and picks reset afterwards. A colour-only change keeps cut, length, hairline, thinning areas and adds no hair. A note warns that some styles add hair. **Undo last change** restores the previous drawing (the last five).
+5. **Finalise.** **Download / Save** (watermarked PNG), **Start Story →**, **Back to Customise**, **Start Over**.
 
-Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name. With a photo, the stage shows original and result side by side, then shrinks the original to a corner badge. Tapping a picture opens it full screen with zoom. A failed generation stays on the step and opens the console.
+Screen readers hear "Step N of 5 · …". Steps above 1 need a valid name; Customise needs a drawing. With a photo, the stage shows original and result side by side, then shrinks the original to a corner badge. Tapping a picture opens it full screen with zoom. A failed generation stays on the step and opens the console.
 
 **Upload warning.** Before the file picker, and after a drag and drop: only pictures of people who consented; **no images of children**; nothing explicit, violent, hateful, private or ID documents; the picture is sent to Google. **Cancel** or **I agree, continue**.
 
-### Create (Story Studio), three tabs
+### Story (Story Studio), three tabs
 A reset button asks, then clears the story.
-1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
-2. **Storyline:** editable title, summary and supporting characters: name, role (`villain`, `ally` or `other`; missing or unknown means `other`) and a look description (hair, face, build, clothing, colours), with add and remove. **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the summary, who the characters are or their roles, the hero, page count, genre, style or direction makes scenes stale (a new title or supporting character description does not): say so and block step 3 and generation until they are recreated.
-3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue), each editable (**Edit**, **Save**, **Cancel**; word filter on save). After a comic exists, pages show "Drawn" or "Edited – needs redraw", with **Redraw N changed pages** and **Redraw the whole comic**. A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
+
+1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline →**.
+2. **Storyline:** editable title and summary, then **Characters in this story** as cards with no text inputs. The hero's card comes first, marked "Your hero". Each supporting card shows picture, name, role, a line saying where the look comes from ("Real likeness from picture", "From picture", "From the story: …", "Your description: …" or "No description yet", then any changes made) and **New** for a story-invented character that nobody has edited or drawn. Tapping a card opens that character's editor with **← Back to story**; a drawn hero opens at Customise. Each supporting card has **Remove from story** (they stay in the Cast, and a new draft leaves them out); below are **+ Add from Cast** and **+ New character**. Then **← Edit Original Plot**, **Re-draft** and **Confirm & create scenes →** (**View scenes →** when nothing changed, **Confirm & recreate scenes →** when stale). Characters the story invents join the Cast at once with the story's description.
+3. **Scenes:** the **Title page** card, then a card for each page.
+   - **Title page card:** the current art (once there is a comic), **Who's on the cover** ticks (hero fixed; default also the first villain), **Redraw title page (1 image)** for the latest comic, and **What was sent**.
+   - **Page card:** page number, layout name, grid, gutters and panels (camera, action, dialogue or "(silent)"). **Edit** makes one page's panels editable, with **Save** (word filter; every panel needs an action) and **Cancel**; the make buttons hide meanwhile.
+   - **Who's in this page:** ticks under **In the scene** and **Everyone else in your Cast**, offering every cast member, with the hero fixed; **+ New character** opens the editor. **What was sent** lists the pictures that went with the drawn page.
+
+Changing the summary, the hero's name, who the supporting characters are or their roles, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated. A new title, a change of anyone's looks, a rename made in the Cast, or a character added from a scene card does not.
+
+Below the scenes are a **Print quality** switch (off by default, remembered) and **Confirm & Generate Comic Pages**, enabled only with a hero picture and current scenes; otherwise say what is missing, with **Go to Hero**. Once there is a comic, pages show "Drawn" or "Edited – needs redraw", a note says what changed, and the buttons are **Redraw N changed pages · M images** (or **Save with the new title** / **Save the shorter comic · no images**) and **Redraw the whole comic · K images**.
 
 ### Library
 Storage used against quota with a bar (warn at 82%), **Import a PDF comic**, then stories newest first: title, page count, LTR or RTL, **PDF**, delete (asks first). Tap to open. Empty state: "No saved stories yet."
@@ -91,7 +109,20 @@ API key and models, Console (with unread error count), Safety and privacy, Your 
 - **About:** version with a Beta label, release date, **Check for updates**, what the app does, licence.
 
 ### How it works
-Six steps, each a screenshot, title and one instruction, with Back and Next: add key, name hero, create hero, write story, library, read and share.
+Eight steps in a dialog, each a screenshot, "Step N of 8", a title and one instruction, with **Back**, **Next** and, on the last, **Got it**:
+
+| Step | Title | Picture |
+|---|---|---|
+| 1 | Add your key | `guide/1-key.jpg` |
+| 2 | Start a project | `guide/2-project.jpg` |
+| 3 | Make your hero | `guide/3-hero.jpg` |
+| 4 | Add your cast | `guide/4-cast.jpg` |
+| 5 | Write the story | `guide/5-story.jpg` |
+| 6 | Choose who's on each page and the title page | `guide/6-pages.jpg` |
+| 7 | Find your comics | `guide/7-library.jpg` |
+| 8 | Read and export | `guide/8-reader.jpg` |
+
+The pictures live in `public/guide/`, are also used by the README, and are made by `scripts/screenshots.mjs` (`npm run screenshots`): it drives the built app on a phone-sized screen, with Google replaced by a stand-in that answers with the invented characters in `scripts/sample-art.mjs`, so no real person is ever shown.
 
 ## 5. Generation
 
@@ -99,14 +130,16 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
-3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
-4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. The storyline step shows the hero and supporting characters as cards with no text inputs: picture, name, role, where the look comes from, and **New** for story-invented ones (cleared once edited or drawn). The Cast is the source of truth; story-invented characters join it at once with the story's description. A card opens that character's editor with **Back to story**. Cards offer **Remove from story**, **+ Add from Cast** and **+ New character**. A Cast rename is written into the title, synopsis and scenes. Every cast member, mentioned or not, is offered on every page's tick list, with the hero fixed. A **Title page** card heads the scene list with its own ticks (default: the first villain), a **Redraw title page** button (one image, latest comic only) and **What was sent**. The cover request sends page 1 as a style guide (same art style, linework and colouring; no copied composition or lettering), the chosen style prompt ahead of mood, and the ticked characters' portraits, pictures and likeness rules. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
-6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
+3. **Storyline, two requests:** first JSON with title, synopsis and characters (`{name, role, description}`, role `villain`, `ally` or `other`; missing or unknown means `other`) and no pages. The request includes the cast with exact names and roles; any the model leaves out are added. Removed characters are not mentioned, and story-invented ones still untouched are replaced by the new draft's. After the user confirms, a second request with those exact values and names returns the pages of panels, each panel listing the supporting `characters` visible in it. No placeholder pages. For a character with a picture, neither request sends the written description, and both tell the writer not to describe the appearance of the hero or pictured characters.
+4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, the characters on the page (below) and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
+5. **Who is in a page:** the ticks, once the user has touched them. Until then, the union of the panels' `characters` lists and the names found in actions and dialogue: the whole name, without "The" or a title, or a first name no one else shares. Capitals matter, and Japanese and Chinese names match anywhere.
+6. **Portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character who needs one: at most 3 of those on any page, villains first, then allies, then others, and only those on a page being drawn. Portraits are saved in the project's cast and reused. A failed portrait is logged and the page relies on the picture or description.
+7. **Characters in a page request:** only those on the page. Attach each portrait, labelled with the name, after the hero references and before the previous page; the prompt also describes each one. With **Keep realistic features** on for a character, also attach their picture, labelled `Real picture of NAME`, after the portrait, put likeness rules in place of the description, and do not send the previous page. Page and title page rules for a real person or pet limit the art style to linework, shading, colour and background (as for the hero) and require every real subject to be drawn at one level of realism. Each drawn page records what was sent (shown under **What was sent**).
+8. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
 
-**Versions and partial redraw.** Each version records fingerprints of the global settings (hero picture and likeness changes, art style, genre, direction, print quality) and of each page (panels, and the characters on it with look and portrait; with likeness on, their picture in place of the description), plus its layouts. Changed pages only are redrawn into a new Library story that reuses the other pictures, the cover art and the layouts, sending the previous page for continuity. A change of title alone uses no requests. A changed global setting redraws everything.
+**Versions and partial redraw.** Each version records fingerprints of the global settings (hero picture and likeness changes, art style, genre, direction, print quality) and of each page (panels, and the characters on it with look and portrait; with likeness on, their picture in place of the description), plus its layouts. Changed pages only are redrawn into a new Library story that reuses the other pictures, the cover art and the layouts, sending the previous page for continuity (not with a locked character). A change of title alone uses no requests. A changed global setting redraws everything.
 
 Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78, or 2528 px at 0.9 with **Print quality** (off by default; the previous-page reference stays at 1280 px).
 
@@ -114,7 +147,8 @@ Images are resized in the browser and stored as WebP (JPEG where WebP cannot be 
 
 Every new comic has a title page before page 1.
 
-- **Art:** after all story pages succeed, one extra image request makes cover art in the chosen art style and genre mood, with the hero references, a random composition and **no lettering**. If it fails, page 1 is used as the art; the comic is still saved.
+- **Art:** after all story pages succeed, one extra image request makes cover art in the chosen art style and genre mood, with a random composition and **no lettering**. It sends page 1 as a style guide (same art style, linework and colouring; no copied composition or lettering), the style prompt ahead of the mood, the hero references, and the ticked characters' saved portraits and, where locked, pictures and likeness rules. No portraits are drawn for it. If it fails, page 1 is used as the art; the comic is still saved.
+- **Redraw title page:** one image request, in the latest comic's art style and genre, replaces the art in that saved comic (no new version). A failed drawing or save keeps the old one.
 - **Saved with the comic:** `cover: { art, seed, styleId, hero }`. Pages stay untouched.
 - **Lettering** is drawn by the app (`titleArt.js`) from the seed, so it never changes and is always spelt correctly. It adds "Starring <hero>". Font, colours, top or bottom placement, alignment, tilt, size and effects are random within each style: Shonen bold and bright; B&W Manga black, white and grey only; 90s Retro warm and faded with offset shadows; Seinen tall, off-white and deep red; Chibi rounded pastels. The bottom-right corner stays free for the logo. Ten open-licence fonts are bundled; other scripts use system fonts.
 - **One composer** (`compose.js`) draws the picture used by the reader, PNG and PDF, so they match.
@@ -140,16 +174,16 @@ Every new comic has a title page before page 1.
 | Where | Key | Holds |
 |---|---|---|
 | IndexedDB `komagen_db_v6` / `store` | `hero` (before Projects) | `{name, description, image, originalImage, sourceLabel, keepRealistic}`; `null` means cleared |
-| same | `stories` | `[{title, isRTL, pages[], pageLayouts[], cover?, imported?, watermarked?}]` |
+| same | `stories` | `[{title, isRTL, pages[], pageLayouts[], cover?, imported?, watermarked?, id?, projectId?, version?}]` |
 | IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
 | `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
-| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness, changes, history, kind, mode}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
+| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens (including `heroHistory`, the steps reached and the draft) and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness, changes, history, kind, mode, fromStory?}`. The draft is `{title, synopsis, characters: {hero, supporting[]}, pages[], scenesKey, removed[], cover?: {who, sent}}`; a page may carry `who` (ticked ids) and `sent`. `comics[]` is `{storyId, version, at, keys, layouts}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
 | `localStorage` | `komagen_projects_migrated` | The earlier hero has been copied |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
 
-Library stories may also carry `id`, `projectId` and `version`. On first run a hero in `komagen_db_v6`/`hero` is copied into a project. That record is never written again, except to remove a photo the user deletes or replaces, so that an earlier release can be restored without losing data.
+On first run a hero in `komagen_db_v6`/`hero` is copied into a project. That record is never written again, except to remove a photo the user deletes or replaces, so that an earlier release can be restored without losing data.
 
 Older versions kept `komagen_api_key` and `komagen_hero` in `localStorage`: move them across once, then delete them. Never let an old copy bring back a cleared hero.
 
@@ -1217,7 +1251,7 @@ const askedFor = (changes) => (changes?.length
 export const portraitPrompt = (character, style, changes) =>
   `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}.${askedFor(changes)} Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 
-/** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
+/** For a picture used only as a reference (Keep realistic features off), which is sent with the request. */
 export const picturePrompt = (character, style, changes) => {
   return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };
