@@ -1,4 +1,4 @@
-import { castMember, isLocked, memberById } from './castStore.js';
+import { castMember, isLocked, looksFromPicture, memberById } from './castStore.js';
 import { pageConfigs, requestPage } from './comic.js';
 import { ART_STYLES } from './config.js';
 import { addLog } from './console.js';
@@ -86,8 +86,7 @@ export const portraitPrompt = (character, style, changes) =>
 
 /** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
 export const picturePrompt = (character, style, changes) => {
-  const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
-  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${notes}${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };
 
 const styleOf = (styleId) => (ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0]).prompt;
@@ -166,7 +165,7 @@ export function castRule(present, drawn) {
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
     // A real picture outranks any written description of them.
     if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
-    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const look = c.description && !looksFromPicture(member) ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
     const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
     return `${who}${look}${asked}${ref}`;
   });

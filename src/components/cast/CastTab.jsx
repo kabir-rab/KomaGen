@@ -12,7 +12,7 @@ import CharacterList from './CharacterList.jsx';
 
 export default function CastTab() {
   const [, setTick] = useState(0);
-  // { id, created, original, form: { name, role, description }, wantsPicture, note, change }
+  // { id, created, original, step, form: { name, role, description }, kind, mode, picks, change, note }
   const [editing, setEditing] = useState(null);
   const editingRef = useRef(null);
   const fileRef = useRef(null);
@@ -36,35 +36,62 @@ export default function CastTab() {
     return () => { window.removeEventListener(TAB_EVENT, onTab); unsubscribe(); };
   }, []);
 
+  // A drawn character opens on their portrait; anyone else where there is something left to do.
+  const firstStep = (c) => {
+    if (!c?.name) return 1;
+    if (c.portrait) return 4;
+    return c.photo || c.mode || c.description ? 3 : 2;
+  };
+
   const open = (id) => {
     const c = id ? getCharacter(id) : null;
     const form = { name: c?.name || '', role: c?.role || 'other', description: c?.description || '' };
-    setEditing({ id: id || crypto.randomUUID(), created: !id, original: form.name, form, wantsPicture: Boolean(c?.photo), note: '', change: '' });
+    setEditing({
+      id: id || crypto.randomUUID(), created: !id, original: form.name, step: firstStep(c), form,
+      kind: c?.kind || 'person', mode: c?.mode || '', picks: {}, change: '', note: '',
+    });
     window.scrollTo(0, 0);
   };
 
+  const patch = (changes) => setEditing((now) => now && { ...now, ...changes });
+  const note = (text) => patch({ note: text });
   const save = (changes) => { saveCharacter(editing.id, changes, { create: editing.created }); refresh(); };
+  // What a new character has so far; the kind and mode may have been chosen before there was a name.
+  const draftOf = ({ created, form, kind, mode }) => (created ? { ...form, kind, ...(mode ? { mode } : {}) } : {});
   // What is typed is shown as typed; what is stored is trimmed.
   const type = (field, value) => {
     const form = { ...editing.form, [field]: value };
     setEditing({ ...editing, form });
-    save(editing.created ? form : { [field]: value });
+    save(editing.created ? draftOf({ ...editing, form }) : { [field]: value });
   };
-  const note = (text) => setEditing((now) => now && { ...now, note: text });
+  const goTo = (step) => { patch({ step, note: '' }); window.scrollTo(0, 0); };
+  const chooseKind = (kind) => { patch({ kind }); save({ kind }); };
+
+  const chooseMode = async (mode) => {
+    const { id, form } = editing;
+    if (mode === 'text' && getCharacter(id)?.photo) {
+      const name = form.name.trim() || 'this character';
+      const ok = await confirmAction('Remove picture', `Text to Character does not use a picture. Remove the uploaded picture of ${name}?`, 'Remove picture');
+      if (!ok) return;
+      save({ mode, photo: null });
+    } else {
+      save({ mode });
+    }
+    patch({ mode, step: 3, note: '' });
+  };
 
   const choosePicture = () => requestUploadConsent(() => {
     fileRef.current.value = '';
     fileRef.current.click();
   });
 
-  const onFile = async (event) => {
-    const file = event.target.files?.[0];
+  const addPicture = async (file) => {
     if (!file) return;
-    const { id, created, form } = editing;
+    const { id, created, kind } = editing;
     try {
       const photo = await readPicture(file);
-      saveCharacter(id, { ...(created ? form : {}), photo }, { create: created });
-      note('');
+      saveCharacter(id, { ...draftOf(editing), kind, mode: 'upload', photo }, { create: created });
+      patch({ mode: 'upload', note: '' });
     } catch (e) {
       note(e.message);
     }
@@ -72,18 +99,24 @@ export default function CastTab() {
   };
 
   const draw = async () => {
-    const { id } = editing;
+    const { id, kind, mode } = editing;
     note('');
-    if (!(await drawPortrait(id))) note('The portrait could not be drawn. Please try again; the activity log says why.');
+    if (await drawPortrait(id)) {
+      // A character from the storyline has only now joined the cast, which is where these are kept.
+      saveCharacter(id, { kind, ...(mode ? { mode } : {}) });
+      patch({ step: 4 });
+    } else {
+      note('The portrait could not be drawn. Please try again; the activity log says why.');
+    }
     refresh();
   };
 
-  const setChange = (change) => setEditing((now) => now && { ...now, change });
+  const pick = (trait, value) => setEditing((now) => now && { ...now, picks: { ...now.picks, [trait]: value } });
 
   const apply = async () => {
-    const { id, change } = editing;
+    const { id, picks, change } = editing;
     note('');
-    if (await changePortrait(id, change)) setChange('');
+    if (await changePortrait(id, picks, change)) patch({ picks: {}, change: '' });
     else note('The change could not be made, so the portrait is as it was. Please try again; the activity log says why.');
     refresh();
   };
@@ -101,7 +134,7 @@ export default function CastTab() {
 
   return (
     <section id="tab-cast" className="hidden">
-      <input ref={fileRef} id="castUploadInput" type="file" accept="image/*" className="hidden" onChange={onFile} />
+      <input ref={fileRef} id="castUploadInput" type="file" accept="image/*" className="hidden" onChange={(e) => addPicture(e.target.files?.[0])} />
       {editing ? (
         <CharacterEditor
           editing={editing}
@@ -110,12 +143,16 @@ export default function CastTab() {
           heroName={state.hero?.name || ''}
           others={listCharacters().filter((c) => c.id !== editing.id)}
           onType={type}
-          onMode={(wantsPicture) => setEditing({ ...editing, wantsPicture })}
+          onStep={goTo}
+          onKind={chooseKind}
+          onMode={chooseMode}
           onChoosePicture={choosePicture}
-          onRemovePhoto={() => { save({ photo: null }); setEditing((now) => ({ ...now, wantsPicture: false })); }}
+          onDropPicture={(file) => requestUploadConsent(() => addPicture(file))}
+          onRemovePhoto={() => save({ photo: null, mode: 'upload' })}
           onLikeness={(keepLikeness) => save({ keepLikeness })}
           onDraw={draw}
-          onChangeText={setChange}
+          onPick={pick}
+          onChangeText={(change) => patch({ change })}
           onApply={apply}
           onUndo={() => { undoChange(editing.id); note(''); refresh(); }}
           onView={openLightbox}

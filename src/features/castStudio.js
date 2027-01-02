@@ -1,9 +1,11 @@
 // What the Cast screen does: lists, edits and draws supporting characters, keeping the storyline in step.
 import { state } from './state.js';
-import { addMember, applyPortraitEdit, castMember, isLocked, isOutdated, memberById, removeMember, undoPortraitEdit, updateMember } from './castStore.js';
+import { addMember, applyPortraitEdit, castMember, isLocked, isOutdated, looksFromPicture, memberById, removeMember, undoPortraitEdit, updateMember } from './castStore.js';
 import { castList, createPortrait, editPortrait } from './castArt.js';
 import { syncDraftFromInputs, updateComicGate } from './gates.js';
-import { renderCharacters } from './storyDraft.js';
+import { renderCharacters, showPictureLook } from './storyDraft.js';
+import { HAIR_COLOR_LABELS, HAIR_STYLE_LABELS, OUTFIT_LABELS, SKIN_COLOR_LABELS } from './avatar.js';
+import { editInstructions, petInstructions } from './likeness.js';
 import { hideLoaderOverlay, showLoaderOverlay } from './loader.js';
 import { compressDataUrl } from './storage.js';
 import { cleanPromptForSafety } from './safety.js';
@@ -81,10 +83,12 @@ export function linkStoryRow(element) {
   if (element.parentElement.querySelector(`[data-cast-id="${CSS.escape(member.id)}"]`)) return;
   element.dataset.castId = member.id;
   const description = element.querySelector('[data-field="description"]');
-  if (!description.value.trim()) {
+  // The text kept for a character with a picture is not to be replaced by what this row held.
+  if (!description.value.trim() || (looksFromPicture(member) && member.description)) {
     description.value = member.description;
     element.querySelector('[data-field="role"]').value = member.role;
   }
+  showPictureLook(element, looksFromPicture(member));
   syncDraftFromInputs();
   updateMember(member.id, {
     role: element.querySelector('[data-field="role"]').value,
@@ -136,20 +140,44 @@ export async function drawPortrait(id) {
   }
 }
 
-/** Makes the typed change to the portrait. Resolves false if it was not made; the portrait is then as before. */
-export async function changePortrait(id, text) {
+/**
+ * The picked presets and typed text as a request for the model, and as the words remembered for the user.
+ * `picks` holds the values of the controls: { hairStyle, hairColor, skinColor, outfit }.
+ */
+export function describeChange(picks, typed, pet = false) {
+  const now = {
+    hairStyle: pet ? undefined : HAIR_STYLE_LABELS[picks.hairStyle],
+    hairColor: HAIR_COLOR_LABELS[picks.hairColor],
+    skin: pet ? undefined : SKIN_COLOR_LABELS[picks.skinColor],
+    outfit: OUTFIT_LABELS[picks.outfit],
+    custom: typed ? [typed] : [],
+  };
+  const words = [
+    now.hairStyle && `hairstyle: ${now.hairStyle}`,
+    now.hairColor && `${pet ? 'fur' : 'hair'} colour: ${now.hairColor}`,
+    now.skin && `skin: ${now.skin}`,
+    now.outfit && `outfit: ${now.outfit}`,
+    typed,
+  ].filter(Boolean).join('; ');
+  return { request: (pet ? petInstructions : editInstructions)(now), words };
+}
+
+/** Makes the picked and typed changes to the portrait. Resolves false if not made; the portrait is then as before. */
+export async function changePortrait(id, picks, text) {
   syncDraftFromInputs();
   const character = entry(id);
+  if (!character?.name || !character.portrait || character.outdated) return false;
   const typed = String(text || '').trim();
-  if (!typed || !character?.name || !character.portrait || character.outdated) return false;
+  const cleaned = typed ? cleanPromptForSafety(typed, 'Character change').cleaned : '';
+  const { request, words } = describeChange(picks, cleaned, character.kind === 'pet');
+  if (!request) return false;
   showLoaderOverlay(`Changing ${character.name}`);
   try {
     const [subject] = castList([character]);
-    const request = cleanPromptForSafety(typed, 'Character change').cleaned;
     const portrait = await editPortrait(subject, state.styleId, request);
     // The character may have been removed, or the project closed, while waiting.
     if (!portrait || memberById(id)?.portrait !== character.portrait) return false;
-    applyPortraitEdit(id, portrait, request);
+    applyPortraitEdit(id, portrait, words);
     return true;
   } finally {
     hideLoaderOverlay();

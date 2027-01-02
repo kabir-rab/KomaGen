@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.45.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.46.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -42,7 +42,7 @@ After the loading screen, if the app is not installed and can be, an arrow point
 The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". An open project shows its home: 1 Hero, 2 Supporting cast, 3 Story, 4 Comic (versions, **Read**), and the original photo, which can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
 
 ### Supporting cast (optional)
-List and editor: name, role, look, describe only or upload a picture (same warning as the hero; 1024 px), **Keep real likeness** (on by default), **Draw portrait** or redraw (one image), full-size view, remove, delete. With likeness on, send the picture with the hero's strength of likeness rules, worded for people and animals, without the written description and without a requested aspect ratio. **Describe changes** edits the current portrait: send the portrait, then the picture when likeness is on, asking for only that change. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
+List, and a four-step editor that mirrors the hero's: (1) name, role and **Person** or **Pet**; (2) **Text to Character** or **Upload Image**; (3) a description box, or a picture (same warning as the hero; 1024 px) with **Keep realistic features** (on by default), then **Generate** (one image); (4) the hero's quick changes (pets get fur colour and outfit or accessory only), a typed tweak, **Apply Changes**, free **Undo**, redraw, delete. A character with a picture has no description box, on this screen or the storyline, and the written description is never sent, whatever the toggle. With the toggle on, send the picture with the hero's strength of likeness rules, worded for people and animals, without a requested aspect ratio. A change edits the current portrait: send the portrait, then the picture when the toggle is on, asking for only that change, worded as for the hero. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
 
 ### Hero, five steps
 A preview stage sits above. A restart button asks, then clears the hero.
@@ -140,7 +140,7 @@ Every new comic has a title page before page 1.
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
 | `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
-| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness, changes, history}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
+| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness, changes, history, kind, mode}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
 | `localStorage` | `komagen_projects_migrated` | The earlier hero has been copied |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
 
@@ -447,6 +447,14 @@ function castLock(changes) {
   return `${scope}Do NOT stylize, reshape, beautify or idealize any feature. Keep realistic proportions. Match the subject in the picture exactly. For a person: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose; lips and mouth; ears; skin tone, apparent age, wrinkles, moles, scars and glasses; hairstyle, hairline, thinning areas, hair colour and facial hair; body shape, build, weight and height proportions. For an animal: the same species and breed, head shape, muzzle, eyes and eye colour, ears, coat length, colours and markings, body shape, size and tail; never make it human, and give it no clothes it is not wearing. A colour change recolours the existing hair or fur only: same length, cut and hairline, and no added hair. No enlarged anime eyes, no pointed chin, no tiny nose. Add nothing that is not there.`;
 }
 
+/** A pet's picked changes: fur instead of hair. `now` is shaped like the hero's changes. */
+export function petInstructions(now) {
+  const parts = [];
+  if (now.hairColor) parts.push(`change only the fur colour to ${now.hairColor}; keep the same coat length, pattern, markings and shape`);
+  if (now.outfit) parts.push(`dress them in: ${now.outfit}`);
+  return [...parts, ...typed(now)].join('; ');
+}
+
 /** A first drawing (or a redraw) from the user's picture, keeping any changes already asked for. */
 export const castPhotoPrompt = (name, style, changes, guard) => {
   const asked = quoted(changes);
@@ -570,6 +578,12 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
+/** A storyline row of a character with a picture shows no looks box. The box keeps its text. */
+export function showPictureLook(row, pictured) {
+  row.querySelector('[data-field="description"]').classList.toggle('hidden', pictured);
+  row.querySelector('[data-picture-look]').classList.toggle('hidden', !pictured);
+}
+
 export function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
   linkRows(list);
@@ -583,8 +597,12 @@ export function renderCharacters(list) {
         <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
       </div>
       <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
+      <p data-picture-look class="hidden text-[11px] text-zinc-400">Their look comes from their picture.</p>
     </div>
   `).join('');
+  document.querySelectorAll('#draftCharacterList [data-character]').forEach((row, i) => {
+    showPictureLook(row, looksFromPicture(memberById(list[i].id) || castMember(list[i].name)));
+  });
 }
 
 export function addCharacter() {
@@ -611,8 +629,8 @@ function castBrief(members) {
   const given = members.map((c) => ({
     name: cleanPromptForSafety(c.name, 'Character name').cleaned,
     role: roleOf(c.role),
-    // A locked character's picture decides their look, so what is written about them stays here.
-    description: isLocked(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    // A picture decides their look, so what is written about them stays here.
+    description: looksFromPicture(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
     ...(c.photo ? { hasPicture: true } : {}),
   }));
   return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
@@ -736,7 +754,7 @@ export async function createScenes() {
       supporting: supporting.map((c, i) => ({
         name: clean(c.name, 'Character name'),
         role: roleOf(c.role),
-        ...(isLocked(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
+        ...(looksFromPicture(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
       }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
@@ -1010,8 +1028,7 @@ export const portraitPrompt = (character, style, changes) =>
 
 /** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
 export const picturePrompt = (character, style, changes) => {
-  const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
-  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${notes}${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };
 
 const styleOf = (styleId) => (ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0]).prompt;
@@ -1090,7 +1107,7 @@ export function castRule(present, drawn) {
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
     // A real picture outranks any written description of them.
     if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
-    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const look = c.description && !looksFromPicture(member) ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
     const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
     return `${who}${look}${asked}${ref}`;
   });
@@ -1114,6 +1131,9 @@ export const savedPortrait = (name) => castMember(name)?.portrait || null;
 
 /** True when the character's own picture decides how they look. */
 export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
+
+/** True when their look comes from an uploaded picture: what is written about them is then kept, but never sent. */
+export const looksFromPicture = (c) => Boolean(c?.photo);
 
 const MAX_UNDO = 5;
 
@@ -1275,10 +1295,12 @@ export function linkStoryRow(element) {
   if (element.parentElement.querySelector(`[data-cast-id="${CSS.escape(member.id)}"]`)) return;
   element.dataset.castId = member.id;
   const description = element.querySelector('[data-field="description"]');
-  if (!description.value.trim()) {
+  // The text kept for a character with a picture is not to be replaced by what this row held.
+  if (!description.value.trim() || (looksFromPicture(member) && member.description)) {
     description.value = member.description;
     element.querySelector('[data-field="role"]').value = member.role;
   }
+  showPictureLook(element, looksFromPicture(member));
   syncDraftFromInputs();
   updateMember(member.id, {
     role: element.querySelector('[data-field="role"]').value,
@@ -1330,20 +1352,44 @@ export async function drawPortrait(id) {
   }
 }
 
-/** Makes the typed change to the portrait. Resolves false if it was not made; the portrait is then as before. */
-export async function changePortrait(id, text) {
+/**
+ * The picked presets and typed text as a request for the model, and as the words remembered for the user.
+ * `picks` holds the values of the controls: { hairStyle, hairColor, skinColor, outfit }.
+ */
+export function describeChange(picks, typed, pet = false) {
+  const now = {
+    hairStyle: pet ? undefined : HAIR_STYLE_LABELS[picks.hairStyle],
+    hairColor: HAIR_COLOR_LABELS[picks.hairColor],
+    skin: pet ? undefined : SKIN_COLOR_LABELS[picks.skinColor],
+    outfit: OUTFIT_LABELS[picks.outfit],
+    custom: typed ? [typed] : [],
+  };
+  const words = [
+    now.hairStyle && `hairstyle: ${now.hairStyle}`,
+    now.hairColor && `${pet ? 'fur' : 'hair'} colour: ${now.hairColor}`,
+    now.skin && `skin: ${now.skin}`,
+    now.outfit && `outfit: ${now.outfit}`,
+    typed,
+  ].filter(Boolean).join('; ');
+  return { request: (pet ? petInstructions : editInstructions)(now), words };
+}
+
+/** Makes the picked and typed changes to the portrait. Resolves false if not made; the portrait is then as before. */
+export async function changePortrait(id, picks, text) {
   syncDraftFromInputs();
   const character = entry(id);
+  if (!character?.name || !character.portrait || character.outdated) return false;
   const typed = String(text || '').trim();
-  if (!typed || !character?.name || !character.portrait || character.outdated) return false;
+  const cleaned = typed ? cleanPromptForSafety(typed, 'Character change').cleaned : '';
+  const { request, words } = describeChange(picks, cleaned, character.kind === 'pet');
+  if (!request) return false;
   showLoaderOverlay(`Changing ${character.name}`);
   try {
     const [subject] = castList([character]);
-    const request = cleanPromptForSafety(typed, 'Character change').cleaned;
     const portrait = await editPortrait(subject, state.styleId, request);
     // The character may have been removed, or the project closed, while waiting.
     if (!portrait || memberById(id)?.portrait !== character.portrait) return false;
-    applyPortraitEdit(id, portrait, request);
+    applyPortraitEdit(id, portrait, words);
     return true;
   } finally {
     hideLoaderOverlay();

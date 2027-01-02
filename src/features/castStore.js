@@ -12,6 +12,9 @@ export const savedPortrait = (name) => castMember(name)?.portrait || null;
 /** True when the character's own picture decides how they look. */
 export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
 
+/** True when their look comes from an uploaded picture: what is written about them is then kept, but never sent. */
+export const looksFromPicture = (c) => Boolean(c?.photo);
+
 const MAX_UNDO = 5;
 
 /** What a portrait is drawn from. The name is not part of it, nor a description that a real picture outranks. */

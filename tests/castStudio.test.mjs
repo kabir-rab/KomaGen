@@ -24,13 +24,29 @@ async function picture(page) {
     canvas.getContext('2d').fillRect(0, 0, 500, 500);
     return canvas.toDataURL('image/png');
   });
-  await page.click('#castModePicture');
   await page.click('#castChooseBtn');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'I agree, continue' }).click();
   await (await chooser).setFiles({ ...PICTURE, buffer: Buffer.from(url.split(',')[1], 'base64') });
   await page.waitForSelector('#castPhoto');
 }
+
+/** A new character, through the name step. */
+async function add(page, name, { role, pet = false } = {}) {
+  await page.click('#castAddBtn');
+  await page.fill('#castName', name);
+  if (role) await page.selectOption('#castRole', role);
+  if (pet) await page.click('#castKindPet');
+  await page.click('#castNextBtn');
+}
+
+async function describeThem(page, text) {
+  await page.click('#castModeText');
+  await page.fill('#castDesc', text);
+}
+
+const step = (page) => page.textContent('#castFlowSubtitle');
+const toStep = (page, n) => page.click(`#castDot${n}`);
 
 async function draw(app) {
   const before = app.gemini.requests.length;
@@ -64,9 +80,21 @@ test('a character with a picture: consent, likeness, outdated portraits, saving 
   const { page } = app;
   try {
     await page.click('#castAddBtn');
-    assert.equal(await page.isDisabled('#castDrawBtn'), true);
+    assert.match(await step(page), /Step 1 of 4 · Choose a Name/);
+    assert.equal(await page.isDisabled('#castNextBtn'), true);
+    assert.equal(await page.isDisabled('#castDot2'), true);
+    assert.equal(await page.locator('#castDesc').count(), 0);
+    await page.fill('#castName', 'Ren');
+    assert.match(await page.textContent('#castEditor'), /That is your hero’s name/);
     await page.fill('#castName', 'Biscuit the dog');
     await page.selectOption('#castRole', 'ally');
+    await page.click('#castKindPet');
+    await page.click('#castNextBtn');
+    assert.match(await step(page), /Step 2 of 4 · Creation Mode/);
+    await page.click('#castModePicture');
+    assert.match(await step(page), /Step 3 of 4 · Upload Image/);
+    assert.equal(await page.isDisabled('#castDrawBtn'), true);
+    assert.equal(await page.locator('#castDesc').count(), 0);
     await picture(page);
     assert.equal(await page.getAttribute('#castLikeness', 'aria-checked'), 'true');
     assert.equal(await page.evaluate(() => new Promise((resolve) => {
@@ -74,22 +102,29 @@ test('a character with a picture: consent, likeness, outdated portraits, saving 
       img.onload = () => resolve(img.width);
       img.src = window.state.cast[0].photo;
     })), 1024);
+    // No description box, with the toggle on or off.
+    assert.equal(await page.locator('#castDesc').count(), 0);
+    await page.click('#castLikeness');
+    assert.equal(await page.locator('#castDesc').count(), 0);
+    await page.click('#castLikeness');
 
     let request = await draw(app);
     assert.ok(JSON.parse(request).contents[0].parts[0].inlineData);
     assert.match(textOf(request), /Character reference portrait.*Redraw exactly this subject/s);
-    // The picture decides their look, so a description changes nothing.
-    await page.fill('#castDesc', 'one floppy ear');
-    await page.waitForSelector('#castDescLocked');
-    assert.equal(await page.locator('#castOutdated').count(), 0);
+    assert.match(await step(page), /Step 4 of 4 · Customize & Iterate/);
+    // A pet has no hairstyle or skin tone.
+    assert.equal(await page.locator('#castHairStyle, #castSkinSwatches').count(), 0);
+    assert.equal(await page.locator('#castDesc').count(), 0);
+    assert.match(await page.textContent('#castDrawBtn'), /Redraw from picture/);
+
+    await toStep(page, 3);
     await page.click('#castLikeness');
     await page.waitForSelector('#castOutdated');
-    assert.equal(await page.locator('#castDescLocked').count(), 0);
     assert.equal(app.gemini.requests.filter((r) => r.includes('Character reference portrait')).length, 1);
     request = await draw(app);
-    assert.match(textOf(request), /stylise them freely.*one floppy ear/s);
+    assert.match(textOf(request), /stylise them freely/);
     assert.doesNotMatch(textOf(request), /Redraw exactly/);
-    assert.equal(await page.locator('#castOutdated').count(), 0);
+    await page.waitForSelector('#castOutdated', { state: 'detached' });
 
     await page.click('#castPortrait');
     await page.waitForSelector('#lightboxModal:not(.hidden)');
@@ -100,10 +135,21 @@ test('a character with a picture: consent, likeness, outdated portraits, saving 
     await wait(1500);
     const [project] = await savedProjects(page);
     assert.equal(project.data.cast[0].photo.blob.startsWith('image/'), true);
+    assert.deepEqual([project.data.cast[0].kind, project.data.cast[0].mode, project.data.cast[0].keepLikeness], ['pet', 'upload', false]);
 
+    // A drawn character opens on their portrait. Text mode asks before removing the picture.
     await edit(page, 'Biscuit');
-    await page.click('#castRemovePhoto');
+    assert.match(await step(page), /Step 4 of 4/);
+    await toStep(page, 2);
+    await page.click('#castModeText');
+    await page.click('#confirmCancelBtn');
+    assert.ok((await cast(page))[0].photo);
+    assert.match(await step(page), /Step 2 of 4/);
+    await page.click('#castModeText');
+    await page.click('#confirmOkBtn');
+    await page.waitForSelector('#castDesc');
     assert.equal((await cast(page))[0].photo, null);
+    assert.equal((await cast(page))[0].mode, 'text');
     await page.waitForSelector('#castOutdated');
     await page.click('#castDeleteBtn');
     await page.click('#confirmOkBtn');
@@ -119,11 +165,9 @@ test('the cast reaches the storyline, and stays linked through edits on either s
   const app = await ready();
   const { page } = app;
   try {
-    await page.click('#castAddBtn');
-    await page.fill('#castName', 'Lord Vex');
-    await page.selectOption('#castRole', 'villain');
-    await page.fill('#castDesc', 'silver mask');
-    await page.click('#castDoneBtn');
+    await add(page, 'Lord Vex', { role: 'villain' });
+    await describeThem(page, 'silver mask');
+    await page.click('#castBackBtn');
     await draftScenes(page);
     const request = app.gemini.requests.at(-1);
     assert.match(textOf(request), /Use these characters, with these exact names/);
@@ -149,10 +193,11 @@ test('the cast reaches the storyline, and stays linked through edits on either s
     assert.equal(await fresh(page), false);
 
     // And editing on the cast screen shows in the storyline.
+    await toStep(page, 3);
     await page.fill('#castDesc', 'gold mask');
     assert.equal((await draft(page))[1].description, 'gold mask');
     assert.equal(await row.locator('[data-field="description"]').inputValue(), 'gold mask');
-    await page.click('#castDoneBtn');
+    await page.click('#castBackBtn');
 
     // A storyline character joins the cast only with a picture.
     assert.equal(await page.locator('#castList li').count(), 2);
@@ -208,9 +253,10 @@ test('likeness is kept: a locked drawing, described changes, redraw, undo and a 
   const { page } = app;
   try {
     const control = await answerChanges(app);
-    await page.click('#castAddBtn');
-    await page.fill('#castName', 'Biscuit');
-    await page.fill('#castDesc', 'purple spots');
+    await add(page, 'Biscuit');
+    await describeThem(page, 'purple spots');
+    await page.click('#castChangeModeBtn');
+    await page.click('#castModePicture');
     await picture(page);
     assert.equal(await page.locator('#castChange').count(), 0);
 
@@ -267,7 +313,9 @@ test('likeness is kept: a locked drawing, described changes, redraw, undo and a 
     assert.equal(app.gemini.requests.length, requests);
 
     // With likeness off the portrait is outdated: no changes until it is redrawn, and the redraw keeps them.
+    await toStep(page, 3);
     await page.click('#castLikeness');
+    await toStep(page, 4);
     await page.fill('#castChange', 'a hat');
     assert.equal(await page.isDisabled('#castChangeBtn'), true);
     request = await draw(app);
@@ -276,9 +324,13 @@ test('likeness is kept: a locked drawing, described changes, redraw, undo and a 
     assert.equal(await page.isDisabled('#castChangeBtn'), false);
 
     // A new picture, or none, starts again.
+    await toStep(page, 3);
     await page.click('#castRemovePhoto');
     assert.deepEqual((await cast(page))[0].changes, []);
+    await toStep(page, 4);
     assert.equal(await page.locator('#castChanges').count(), 0);
+    await toStep(page, 2);
+    await page.click('#castModeText');
 
     // Without a picture, only the portrait is sent with a change, and a redraw keeps it.
     await draw(app);
@@ -293,6 +345,107 @@ test('likeness is kept: a locked drawing, described changes, redraw, undo and a 
     control.before = () => page.evaluate(() => { window.state.cast = []; });
     await change(app, 'a scarf');
     assert.deepEqual(await cast(page), []);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+/** A drawn character from a description, left on their portrait. */
+async function drawn(app, name, options) {
+  await add(app.page, name, options);
+  await describeThem(app.page, 'plain');
+  await draw(app);
+  await idle(app.page);
+}
+
+async function apply(app) {
+  const before = app.gemini.requests.length;
+  await app.page.click('#castChangeBtn');
+  await idle(app.page);
+  return textOf(app.gemini.requests.slice(before)[0]);
+}
+
+test('picked presets become the same words as for the hero; a pet has fur', async () => {
+  const app = await ready();
+  const { page } = app;
+  try {
+    await answerChanges(app);
+    await drawn(app, 'Mika');
+    assert.equal(await page.isDisabled('#castChangeBtn'), true);
+    await page.selectOption('#castHairStyle', 'bob');
+    await page.selectOption('#castOutfit', 'armor');
+    await page.click('#castHairSwatches [aria-label="Hair Color: Silver"]');
+    await page.click('#castSkinSwatches [aria-label="Skin Tone: Tan"]');
+    await page.fill('#castChange', 'a scar');
+    let request = await apply(app);
+    assert.match(request, /change the hairstyle to bob-cut hair and the hair colour to silver; change the skin tone to tan skin; change the outfit to: neon armor; a scar/);
+    assert.deepEqual((await cast(page))[0].changes, ['hairstyle: bob-cut hair; hair colour: silver; skin: tan skin; outfit: neon armor; a scar']);
+    // The picks are forgotten once used.
+    assert.equal(await page.inputValue('#castHairStyle'), '');
+    assert.equal(await page.isDisabled('#castChangeBtn'), true);
+    await page.click('#castDoneBtn');
+
+    await drawn(app, 'Pip', { pet: true });
+    await page.selectOption('#castOutfit', 'cloak');
+    await page.click('#castHairSwatches [aria-label="Fur Color: Amber"]');
+    request = await apply(app);
+    assert.match(request, /change only the fur colour to amber gold; keep the same coat length, pattern, markings and shape; dress them in: wanderer cloak/);
+    assert.deepEqual((await cast(page))[1].changes, ['fur colour: amber gold; outfit: wanderer cloak']);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the description of a character with a picture is kept, but not shown on the story screen or sent', async () => {
+  const app = await ready();
+  const { page, gemini } = app;
+  try {
+    await add(page, 'Biscuit');
+    await describeThem(page, 'purple spots');
+    await page.click('#castBackBtn');
+    await draftScenes(page);
+    const box = page.locator('#draftCharacterList [data-character]').nth(1).locator('[data-field="description"]');
+    const pictureNote = page.locator('#draftCharacterList [data-character]').nth(1).locator('[data-picture-look]');
+    assert.equal(await box.isVisible(), true);
+    assert.equal(await pictureNote.isVisible(), false);
+
+    await edit(page, 'Biscuit');
+    await page.click('#castChangeModeBtn');
+    await page.click('#castModePicture');
+    await picture(page);
+    await page.evaluate(() => window.switchTab('create'));
+    assert.equal(await box.isVisible(), false);
+    assert.equal(await pictureNote.isVisible(), true);
+    assert.equal(await box.inputValue(), 'purple spots');
+
+    // Neither the portrait (likeness off), the scenes, the pages nor a new storyline is told of it.
+    await edit(page, 'Biscuit');
+    await page.click('#castLikeness');
+    const portrait = await draw(app);
+    assert.doesNotMatch(textOf(portrait), /purple spots/);
+    const before = gemini.requests.length;
+    await page.evaluate(() => { window.switchTab('create'); window.setStoryStep(2); });
+    await createScenes(page);
+    await page.click('#genComicBtn');
+    await idle(page);
+    await page.waitForFunction(() => window.state.stories.length === 1);
+    await page.evaluate(() => { window.switchTab('create'); window.setStoryStep(1); });
+    await page.click('#draftStoryBtn');
+    await page.waitForSelector('#story-step-2:not(.hidden)');
+    const sent = gemini.requests.slice(before);
+    assert.ok(sent.length >= 3);
+    for (const request of sent) assert.doesNotMatch(textOf(request), /purple spots/);
+    assert.equal((await cast(page))[0].description, 'purple spots');
+
+    // Without the picture the box is back, with its text.
+    await edit(page, 'Biscuit');
+    await toStep(page, 3);
+    await page.click('#castRemovePhoto');
+    await page.evaluate(() => { window.switchTab('create'); window.setStoryStep(2); });
+    assert.equal(await box.isVisible(), true);
+    assert.equal(await box.inputValue(), 'purple spots');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
