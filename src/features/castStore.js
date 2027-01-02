@@ -9,9 +9,14 @@ export const memberById = (id) => state.cast.find((c) => c.id === id);
 
 export const savedPortrait = (name) => castMember(name)?.portrait || null;
 
-/** What a portrait is drawn from. The name is not part of it. */
+/** True when the character's own picture decides how they look. */
+export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
+
+const MAX_UNDO = 5;
+
+/** What a portrait is drawn from. The name is not part of it, nor a description that a real picture outranks. */
 const lookOf = (c) => JSON.stringify([
-  (c.description || '').trim(),
+  isLocked(c) ? '' : (c.description || '').trim(),
   c.photo ? `${c.photo.length}:${c.photo.slice(-64)}` : null,
   c.photo ? c.keepLikeness !== false : null,
   state.styleId,
@@ -31,9 +36,26 @@ export function updateMember(id, changes) {
     if (c.id !== id) return c;
     // A portrait with no record of its look was drawn from what is there before this change.
     const next = { ...c, ...(c.portrait && !c.portraitLook ? { portraitLook: lookOf(c) } : {}), ...changes };
-    if (changes.portrait) next.portraitLook = lookOf(next);
+    // Typed changes and Undo belong to one picture and one drawing.
+    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: [] });
+    if (changes.portrait) Object.assign(next, { portraitLook: lookOf(next), history: [] });
     return next;
   });
+}
+
+/** Replaces the portrait with an edited one, remembering what was asked and what was there before. */
+export function applyPortraitEdit(id, portrait, request) {
+  state.cast = state.cast.map((c) => {
+    if (c.id !== id) return c;
+    const before = { portrait: c.portrait, changes: c.changes || [], portraitLook: c.portraitLook || lookOf(c) };
+    return { ...c, portrait, changes: [...before.changes, request], history: [...(c.history || []), before].slice(-MAX_UNDO), portraitLook: before.portraitLook };
+  });
+}
+
+export function undoPortraitEdit(id) {
+  state.cast = state.cast.map((c) => (c.id === id && c.history?.length
+    ? { ...c, ...c.history[c.history.length - 1], history: c.history.slice(0, -1) }
+    : c));
 }
 
 export function removeMember(id) {

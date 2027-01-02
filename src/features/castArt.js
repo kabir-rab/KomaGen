@@ -1,9 +1,10 @@
-import { castMember, memberById } from './castStore.js';
+import { castMember, isLocked, memberById } from './castStore.js';
 import { pageConfigs, requestPage } from './comic.js';
 import { ART_STYLES } from './config.js';
 import { addLog } from './console.js';
 import { roleOf } from './gates.js';
 import { parseDataUrl } from './hero.js';
+import { castPageRule } from './likeness.js';
 import { fitToPage, STANDARD_SIDE } from './pageFormat.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
 
@@ -111,11 +112,17 @@ export const portraitLabel = (character) =>
 export function castRule(present, drawn) {
   if (!present.length) return '';
   const lines = present.map((c) => {
-    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const member = memberById(c.id) || castMember(c.name);
+    const locked = isLocked(member);
+    const who = `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).`;
     const ref = drawn.has(c.name)
       ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
-    return `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).${look}${ref}`;
+    // A real picture outranks any written description of them.
+    if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
+    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
+    return `${who}${look}${asked}${ref}`;
   });
   return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
 }
