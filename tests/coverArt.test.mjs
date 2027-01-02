@@ -27,7 +27,7 @@ test('a new comic gets title page art, and the pages are asked for as before', a
     assert.match(texts(covers[0]), /Character sheet of the hero/);
     assert.match(texts(covers[0]), /STRICT SAFETY RULES/);
     assert.doesNotMatch(covers[0], /Manga Page/);
-    assert.deepEqual(JSON.parse(covers[0]).generationConfig.responseFormat, { image: { aspectRatio: '2:3' } });
+    assert.deepEqual(JSON.parse(covers[0]).generationConfig.imageConfig, { aspectRatio: '2:3' });
 
     const page = app.gemini.requests.find((b) => b.includes('Manga Page'));
     assert.match(texts(page), /DYNAMIC PAGE LAYOUT \(MUST DIFFER FROM ADJACENT PAGES\)/);

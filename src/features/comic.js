@@ -95,7 +95,7 @@ export function renderScenePreview() {
 // The shapes of request to try, best first. The last one is the plain request, with no page settings.
 export function pageConfigs(print) {
   const plain = { responseModalities: ['TEXT', 'IMAGE'] };
-  const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
+  const shaped = (extra) => ({ ...plain, imageConfig: { aspectRatio: PAGE_ASPECT, ...extra } });
   return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
 }
 

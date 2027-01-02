@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.40.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.41.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -89,7 +89,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 1. **Hero:** from a description, or from a photo. With **Keep realistic features** use the likeness prompt. Art style words apply to linework, shading and background, not anatomy.
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
-4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.responseFormat.image.aspectRatio`, plus `imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
+4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
 5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. A failed portrait is logged and the page relies on the description. Portraits are not saved and the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
@@ -581,7 +581,7 @@ From `src/features/comic.js`.
 // The shapes of request to try, best first. The last one is the plain request, with no page settings.
 export function pageConfigs(print) {
   const plain = { responseModalities: ['TEXT', 'IMAGE'] };
-  const shaped = (extra) => ({ ...plain, responseFormat: { image: { aspectRatio: PAGE_ASPECT, ...extra } } });
+  const shaped = (extra) => ({ ...plain, imageConfig: { aspectRatio: PAGE_ASPECT, ...extra } });
   return [...(print ? [shaped({ imageSize: '2K' })] : []), shaped(), plain];
 }
 

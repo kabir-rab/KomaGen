@@ -28,6 +28,15 @@ async function serve(site) {
   return server;
 }
 
+/**
+ * Google's answer to `responseFormat`, whose aspect ratio and size are enums that refuse "2:3" and "2K".
+ * Null for any other request. Page shapes belong in `generationConfig.imageConfig`.
+ */
+export function refusedShape(body) {
+  const ratio = body && JSON.parse(body).generationConfig?.responseFormat?.image?.aspectRatio;
+  return ratio ? `Invalid value at 'generation_config.response_format.image.aspect_ratio' (type.googleapis.com/google.ai.generativelanguage.v1beta.ImageResponseFormat.AspectRatio), "${ratio}"` : null;
+}
+
 async function fakeGemini(context, gemini) {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.route('https://generativelanguage.googleapis.com/**', (route) => {
@@ -39,6 +48,8 @@ async function fakeGemini(context, gemini) {
     }
     const body = request.postData() || '';
     gemini.requests.push(body);
+    const refused = refusedShape(body);
+    if (refused) return json({ error: { code: 400, message: refused, status: 'INVALID_ARGUMENT' } }, 400);
     if (gemini.failPages && body.includes('Manga Page')) return json({ error: 'failed on purpose' }, 500);
     const reply = (part) => json({ candidates: [{ content: { parts: [part] } }] });
     if (body.includes('responseMimeType')) {
