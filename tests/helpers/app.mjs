@@ -149,3 +149,12 @@ export const savedProjects = (page) => page.evaluate(() => new Promise((resolve)
     };
   };
 }));
+
+/** The hero of the project changed last, as stored. */
+export const savedHero = async (page) => (await savedProjects(page)).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.data?.hero;
+
+/** Opens a project from the list, by its place in it (newest first). */
+export async function openProjectCard(page, index = 0) {
+  await page.locator('#tab-projects li[data-project] > button:first-child').nth(index).click();
+  await page.waitForSelector('#closeProjectBtn');
+}

@@ -1,4 +1,5 @@
 import { updateComicGate, setStoryStep } from '../../features/gates.js';
+import { linkStoryRow } from '../../features/castStudio.js';
 import { addCharacter, createScenes, draftStoryline, removeCharacter } from '../../features/storyDraft.js';
 
 export default function StepStoryline() {
@@ -35,6 +36,9 @@ export default function StepStoryline() {
           id="draftCharacterList"
           className="space-y-2"
           onInput={() => { updateComicGate(); }}
+          onBlur={(event) => {
+            if (event.target.dataset.field === 'name') linkStoryRow(event.target.closest('[data-character]'));
+          }}
           onClick={(event) => {
             const button = event.target.closest('[data-remove]');
             if (button) removeCharacter(Number(button.dataset.remove));

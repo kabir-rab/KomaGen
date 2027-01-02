@@ -17,7 +17,10 @@ KomaGen is a free, open-source manga studio that runs in your browser. Create a 
 Making short personal comics without needing to draw: for fun, storyboarding ideas or trying out characters.
 
 ## Features
+- **Projects:** keep each comic's hero, cast, story and versions together, and come back to them
 - Create a hero from a description or a picture, in five guided steps
+- An optional supporting cast, described or drawn from your own pictures
+- Edit a page's scenes and redraw only what changed
 - Plan a story, edit its storyline and panels, then render the pages
 - Choose genre, art style, page count and right-to-left reading
 - Keep realistic features (on by default): keep your face, build, beard and hair from a photo
@@ -42,6 +45,8 @@ If you used a version before beta.28, close every KomaGen tab or the installed a
 
 ## How to use it
 
+KomaGen opens on **Projects**. Tap **+ New project**. A project keeps its hero, supporting cast, story and comics, and saves as you go. Open it again at any time. Use **⋯** to rename, duplicate or delete it; deleting a project leaves its comics in the Library. A hero you saved in an earlier version is copied into your first project.
+
 ### 1. Add your key
 <img src="public/guide/1-key.jpg" alt="Add your key" width="260">
 
@@ -53,9 +58,14 @@ If you used a version before beta.28, close every KomaGen tab or the installed a
 
 When you customise your hero, only what you pick is changed. **Undo last change** takes you back. Some hairstyles add hair.
 
+### Supporting cast (optional)
+On the **Cast** screen, add villains, friends or pets. Describe them, or upload a picture, and draw a portrait of each (one image request per drawing). **Keep real likeness** makes the portrait match your picture. Only upload pictures of people who have agreed, and never of children. A portrait is saved and reused, so you pay for it once. If you change how someone looks, redraw their portrait.
+
 ### 4. Write a story
 
-First check the title, plot and characters. Each character has a role (villain, ally or other) and a description of how they look, which you can edit. To keep them looking the same on every page, KomaGen draws a reference picture of up to three of the characters named in your scenes, villains first. Each one is an extra image request on your Gemini key. Then tap **Confirm & create scenes**. If you change any of them later, create the scenes again.
+First check the title, plot and characters. Each character has a role (villain, ally or other) and a description of how they look, which you can edit. To keep them looking the same on every page, KomaGen draws a reference picture of up to three of the characters named in your scenes, villains first. Each one is an extra image request on your Gemini key. Then tap **Confirm & create scenes**. If you later change the plot or who is in it, create the scenes again.
+
+To change part of your comic, open step 3, tap **Edit** on a page, change its panels and tap **Save**. **Redraw changed pages** makes a new version and only draws, and charges for, what changed. A new title costs nothing. Changing the hero, art style, genre, reading direction or print quality means drawing every page again. Earlier versions stay in your Library. Comics made before Projects can't be partly redrawn.
 <img src="public/guide/4-story.jpg" alt="Write a story" width="260">
 
 ### 5. Open your library
@@ -70,7 +80,7 @@ The PDF has 6 × 9 inch pages with a white margin. Before you make a comic, turn
 ### 6. Read and export
 <img src="public/guide/6-reader.jpg" alt="Read and export" width="260">
 
-**After a comic is saved,** the hero and story start again from blank. To keep your hero's picture, use **Download / Save** on the last hero step first.
+**Projects and pictures are saved on this device only and are not encrypted.** Tap your photo on the project page to view, replace, download or delete it. Clearing your browser's data removes your projects, so export comics you want to keep.
 
 ## Getting your own API key
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.

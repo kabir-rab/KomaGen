@@ -65,10 +65,9 @@ test('changing anything the scenes were written from makes them stale', async ()
   try {
     await ready(app);
     const changes = {
-      title: () => page.fill('#draftTitleInput', 'Another Tale'),
       synopsis: () => page.fill('#draftSynopsisInput', 'Something else.'),
       name: () => page.fill('#draftCharacterList [data-field="name"]', 'Juno'),
-      description: () => page.fill('#draftCharacterList [data-field="description"]', 'a rival'),
+      role: () => page.selectOption('#draftCharacterList [data-field="role"]', 'villain'),
       removed: () => page.click('#draftCharacterList [data-remove]'),
       pages: () => page.evaluate(() => { window.state.pageCount = 3; }),
       genre: () => page.evaluate(() => { window.state.genreId = 'none-of-these'; }),
@@ -76,6 +75,12 @@ test('changing anything the scenes were written from makes them stale', async ()
       direction: () => page.evaluate(() => window.toggleRTL()),
       hero: () => page.evaluate(() => { window.state.hero.name = 'Kai'; }),
     };
+    // A new title or a new look keeps the scenes, and any edits made to them.
+    await page.evaluate(() => window.setStoryStep(2));
+    await page.fill('#draftTitleInput', 'Another Tale');
+    await page.fill('#draftCharacterList [data-field="description"]', 'a rival');
+    await page.evaluate(() => window.setStoryStep(3));
+    assert.equal(await shown(page, 'story-step-3'), true);
     for (const [what, change] of Object.entries(changes)) {
       await page.evaluate(() => window.setStoryStep(2));
       await change();

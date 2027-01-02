@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PNG, openApp, saved, unlock, wait } from './helpers/app.mjs';
+import { PNG, openApp, savedHero, unlock, wait } from './helpers/app.mjs';
 import { realisticPageRule } from '../src/features/likeness.js';
 
 const COLOUR_ONLY = 'change only the colour of the existing hair to crimson red; keep the same cut, length, hairline, parting, thinning areas and bald scalp; do not add any hair';
 const text = (request) => JSON.parse(request).contents[0].parts.at(-1).text;
 
 async function convert(page) {
+  await page.click('#newProjectBtn');
   await page.fill('#heroName', 'Ren');
   await page.click('#step1NextBtn');
   await page.click('#modeOptA');
@@ -41,7 +42,7 @@ test('an edit sends only what was just picked, remembers it and can be undone', 
     assert.doesNotMatch(colour, /bob|length, texture and colour/);
     assert.match(colour, /Never add hair where scalp shows/);
     assert.equal(await page.locator('#hairColorSwatches .active').count(), 0);
-    assert.deepEqual((await saved(page, 'hero')).changes, { hairColor: 'crimson red' });
+    assert.deepEqual((await savedHero(page)).changes, { hairColor: 'crimson red' });
 
     await page.selectOption('#custOutfit', 'cloak');
     const outfit = await apply(app);
@@ -55,11 +56,11 @@ test('an edit sends only what was just picked, remembers it and can be undone', 
 
     await page.click('#undoEditBtn');
     await wait(500);
-    assert.deepEqual((await saved(page, 'hero')).changes, { hairColor: 'crimson red', outfit: 'wanderer cloak' });
+    assert.deepEqual((await savedHero(page)).changes, { hairColor: 'crimson red', outfit: 'wanderer cloak' });
 
     await page.reload();
     await wait(1200);
-    assert.deepEqual((await saved(page, 'hero')).changes, { hairColor: 'crimson red', outfit: 'wanderer cloak' });
+    assert.deepEqual((await savedHero(page)).changes, { hairColor: 'crimson red', outfit: 'wanderer cloak' });
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
@@ -74,13 +75,13 @@ test('typed tweaks are kept as changes, and a new conversion clears them', async
     await convert(page);
     await page.fill('#heroEditPrompt', 'add round glasses');
     assert.match(await apply(app), /Change ONLY this: "add round glasses"/);
-    assert.deepEqual((await saved(page, 'hero')).changes, { custom: ['add round glasses'] });
+    assert.deepEqual((await savedHero(page)).changes, { custom: ['add round glasses'] });
 
     await page.click('#heroDot3');
     await page.click('#convertPhotoBtn');
     await page.waitForSelector('#hero-step-4:not(.hidden)');
     await wait(500);
-    assert.equal((await saved(page, 'hero')).changes, undefined);
+    assert.equal((await savedHero(page)).changes, undefined);
   } finally {
     await app.close();
   }

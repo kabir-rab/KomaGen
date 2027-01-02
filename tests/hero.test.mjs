@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PNG, openApp, saved, unlock, wait } from './helpers/app.mjs';
+import { PNG, openApp, savedHero, unlock, wait } from './helpers/app.mjs';
 
 async function uploadPhoto(page) {
+  await page.click('#newProjectBtn');
   await page.fill('#heroName', 'Ren');
   await page.click('#step1NextBtn');
   await page.click('#modeOptA');
@@ -34,7 +35,7 @@ test('a removed photo does not come back after a reload', async () => {
     await wait(500);
     await app.page.reload();
     await wait(1200);
-    assert.equal((await saved(app.page, 'hero')).originalImage, null);
+    assert.equal((await savedHero(app.page)).originalImage, null);
   } finally {
     await app.close();
   }

@@ -12,6 +12,7 @@ import { renderCharacters } from './storyDraft.js';
 import { renderSelectors, syncRtlUI } from './settings.js';
 import { renderScenePreview } from './comic.js';
 import { switchTab } from './ui.js';
+import { RESET_EVENT } from './uiEvents.js';
 
 const DB = 'komagen_projects';
 const STORE = 'projects';
@@ -107,7 +108,7 @@ export async function listProjects() {
       heroStep: d.heroStep || 1,
       hasHero: Boolean(d.hero?.image),
       pages: d.draft?.pages?.length || 0,
-      comics: r.comics?.length || 0,
+      comics: (r.comics || []).filter((c) => state.stories.some((s) => s.id === c.storyId)).length,
       bytes: sizeOf(r),
     };
   }));
@@ -137,6 +138,9 @@ let current = null; // the open project's record, unpacked
 let lastSignature = '';
 let paused = false;
 let queue = Promise.resolve(true);
+
+/** The open project's record as last saved, or null if none has been written yet. */
+export const openRecord = () => current;
 
 /** Writes the screens into the open project, starting one if there is something to keep. Resolves false if it failed. */
 export function saveActive() {
@@ -175,6 +179,8 @@ export async function purgeLegacyPhoto(url) {
 async function clearWorking() {
   paused = true;
   try {
+    // A save already being written would otherwise reopen the project once it finished.
+    await queue;
     current = null;
     lastSignature = '';
     state.projectId = null;
@@ -219,18 +225,21 @@ function show(data) {
   }
   setStoryStep(state.draftScript ? data.storyStep || 2 : 1);
   updateComicGate();
+  // Components with their own copy of a setting (the realism switch) read it again.
+  window.dispatchEvent(new Event(RESET_EVENT));
 }
 
 export async function openProject(id) {
-  await saveActive();
+  if (!(await saveActive())) return;
   const record = await getProject(id);
   if (!record) return;
   await clearWorking();
   paused = true;
   try {
-    state.comics = record.comics || [];
+    state.comics = structuredClone(record.comics || []);
     state.projectId = id;
-    if (record.data) show(record.data);
+    // A copy: the screens change these objects, and the record must keep what was last saved.
+    if (record.data) show(structuredClone(record.data));
     current = record;
     lastSignature = record.data ? signature(capture()) + JSON.stringify([state.comics, record.customName]) : '';
   } finally {
@@ -245,7 +254,11 @@ export async function closeProject() {
   const saved = await saveActive();
   // Never clear screens whose contents could not be stored.
   if (!saved) return false;
+  // A project nothing was put into is not worth keeping in the list.
+  const empty = current && !current.customName && !current.comics?.length && !(current.data && hasContent(current.data));
+  const emptyId = empty ? current.id : null;
   await clearWorking();
+  if (emptyId) await run('readwrite', (s) => s.delete(emptyId));
   notifyProjects();
   return true;
 }
@@ -272,6 +285,7 @@ export async function deleteProject(id) {
 export async function renameProject(id, name) {
   const clean = String(name || '').replace(/[<>]/g, '').trim().slice(0, 60);
   if (state.projectId === id && current) {
+    await queue;
     current.customName = clean;
     await saveActive();
     return;

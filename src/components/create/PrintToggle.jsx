@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { renderScenePreview } from '../../features/comic.js';
 import { isPrintQuality, setPrintQuality } from '../../features/pageFormat.js';
 
 export default function PrintToggle() {
@@ -6,6 +7,8 @@ export default function PrintToggle() {
   const toggle = () => {
     setPrintQuality(!on);
     setOn(!on);
+    // Pages of an earlier comic were drawn at the other quality.
+    renderScenePreview();
   };
 
   return (

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PNG, draftStory, makeHero, openApp, saved, unlock, wait } from './helpers/app.mjs';
+import { PNG, draftStory, makeHero, openApp, saved, savedHero, unlock, wait } from './helpers/app.mjs';
 
 const isCover = (body) => body.includes('cover illustration');
 const texts = (body) => JSON.parse(body).contents[0].parts.map((p) => p.text || '').join('\n');
@@ -57,7 +57,7 @@ test('a failed title page still saves the comic', async () => {
     assert.equal(story.pages.length, 1);
     assert.equal(story.cover.art, null);
     assert.equal(story.cover.hero, 'Ren');
-    assert.equal(await saved(app.page, 'hero'), null);
+    assert.equal((await savedHero(app.page)).name, 'Ren', 'the project keeps the hero');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
@@ -69,6 +69,7 @@ test('a realistic hero sends the real photo and likeness rules for the title pag
   try {
     const { page } = app;
     await unlock(page);
+    await page.click('#newProjectBtn');
     await page.fill('#heroName', 'Ren');
     await page.click('#step1NextBtn');
     await page.click('#modeOptA');
