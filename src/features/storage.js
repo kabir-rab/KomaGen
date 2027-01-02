@@ -1,5 +1,6 @@
 import { addLog } from './console.js';
 import { state } from './state.js';
+import { saveActive } from './projects.js';
 
 export // ==================== IMAGE COMPRESSION & MAX STORAGE (INDEXEDDB + QUOTA) ====================
 const IDB_DB_NAME = 'komagen_db_v6';
@@ -95,16 +96,10 @@ export async function updateStorageMeter() {
   }
 }
 
+// The hero belongs to the open project. The old 'hero' key is left as earlier versions saved it.
 export async function persistHero() {
-  let saved = true;
-  try {
-    // Older versions also kept a copy here, which could bring a cleared hero back.
-    localStorage.removeItem('komagen_hero');
-    await idbSet('hero', state.hero);
-  } catch (e) {
-    saved = false;
-    addLog('warn', 'Storage', 'IndexedDB hero save failed: ' + e.message);
-  }
+  localStorage.removeItem('komagen_hero');
+  const saved = await saveActive();
   await updateStorageMeter();
   return saved;
 }

@@ -26,13 +26,18 @@ export function dismissRateLimit() {
   if (state.rateLimitTimer) clearInterval(state.rateLimitTimer);
 }
 
+export const TAB_EVENT = 'komagen:tab';
+
 export function switchTab(tab) {
-  ['hero', 'create', 'library', 'read'].forEach(t => {
+  ['projects', 'hero', 'cast', 'create', 'library', 'read'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
   });
   if (tab === 'read') renderReader();
+  // Hero, cast and story are inside a project.
+  const navTab = ['hero', 'cast', 'create'].includes(tab) ? 'projects' : tab;
+  window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: tab }));
   document.querySelectorAll('.nav-btn').forEach(btn => {
-    const active = btn.dataset.tab === tab;
+    const active = btn.dataset.tab === navTab;
     btn.classList.toggle('text-[#7C5CFC]', active);
     btn.classList.toggle('font-semibold', active);
     btn.classList.toggle('text-zinc-500', !active);

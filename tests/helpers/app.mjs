@@ -130,3 +130,22 @@ export async function draftStory(page, { rtl = false } = {}) {
   await page.click('#createScenesBtn');
   await page.waitForSelector('#story-step-3:not(.hidden)');
 }
+
+/** Every saved project, as stored (pictures are Blobs, reported here as {blob, size}). */
+export const savedProjects = (page) => page.evaluate(() => new Promise((resolve) => {
+  const open = indexedDB.open('komagen_projects', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('projects', { keyPath: 'id' });
+  open.onsuccess = () => {
+    const get = open.result.transaction('projects').objectStore('projects').getAll();
+    get.onsuccess = () => {
+      const plain = (v) => {
+        if (v instanceof Blob) return { blob: v.type, size: v.size };
+        if (Array.isArray(v)) return v.map(plain);
+        if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+        return v;
+      };
+      open.result.close();
+      resolve(plain(get.result));
+    };
+  };
+}));

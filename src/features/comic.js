@@ -1,5 +1,5 @@
-import { clearHero } from './heroReset.js';
-import { clearStory } from './reset.js';
+import { keepPortrait, savedPortrait } from './castStore.js';
+import { addComic, tagStory } from './projects.js';
 import { realisticPageRule } from './likeness.js';
 import { escapeHtml } from './security.js';
 import { state } from './state.js';
@@ -154,16 +154,24 @@ export async function renderComicPages() {
     const totalPages = (script.pages || []).length;
     const heroName = state.hero?.name || '';
     const cast = castList(script.characters?.supporting);
-    const toDraw = portraitCast(script.pages || [], cast, heroName);
+    // A portrait already saved in the project is reused: it is only paid for once.
+    const portraits = new Map();
+    for (const { name } of cast) {
+      const url = savedPortrait(name);
+      if (url) portraits.set(name, url);
+    }
+    const toDraw = portraitCast(script.pages || [], cast, heroName).filter((c) => !portraits.has(c.name));
     // One step for each portrait and page, and one for the title page.
     const steps = toDraw.length + totalPages + 1;
     let done = 0;
-    const portraits = new Map();
     for (const character of toDraw) {
       btn.textContent = `Drawing ${character.name}...`;
       setLoaderProgress(done++, steps, `Drawing ${character.name}`);
       const portrait = await createPortrait(character, state.styleId);
-      if (portrait) portraits.set(character.name, portrait);
+      if (portrait) {
+        portraits.set(character.name, portrait);
+        keepPortrait(character, portrait);
+      }
     }
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
@@ -199,6 +207,7 @@ export async function renderComicPages() {
     setLoaderProgress(done, steps, 'Title page');
     const art = await createCoverArt({ title: newStory.title, synopsis: script.synopsis || '', styleId: state.styleId, genreId: state.genreId, print });
     newStory.cover = { art, seed: crypto.getRandomValues(new Uint32Array(1))[0], styleId: state.styleId, hero: state.hero?.name || '' };
+    await tagStory(newStory);
     state.stories.unshift(newStory);
     const saved = await persistStories();
     state.activeStory = newStory;
@@ -208,12 +217,11 @@ export async function renderComicPages() {
     renderLibrary();
     renderReader();
     switchTab('read');
-    // The cycle is over only once the comic is safely stored. Otherwise keep the work.
+    // The project keeps the hero and story, so that they can be changed and drawn again.
     if (saved) {
-      await clearHero();
-      clearStory();
+      await addComic(newStory);
     } else {
-      addLog('error', 'Comic', 'The comic could not be saved, so your hero and story were kept. Export it before closing.');
+      addLog('error', 'Comic', 'The comic could not be saved to the Library. Export it before closing.');
     }
   } catch (e) {
     addLog('error', 'Comic', e.message);

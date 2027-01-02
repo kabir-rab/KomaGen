@@ -29,9 +29,11 @@ import * as libraryModule from './library.js';
 import * as readerModule from './reader.js';
 import * as exporterModule from './exporter.js';
 import * as heroResetModule from './heroReset.js';
+import * as projectsModule from './projects.js';
+import { initProjects } from './projects.js';
 
 // Markup generated at runtime (library cards, reader slides) calls these by name.
-Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, storyDraftModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule, heroResetModule);
+Object.assign(window, configModule, stateModule, consoleModule, uiModule, gatesModule, avatarModule, settingsModule, resetModule, storageModule, heroModule, apiModule, safetyModule, loaderModule, generateModule, storyDraftModule, lightboxModule, comicModule, libraryModule, readerModule, exporterModule, heroResetModule, projectsModule);
 
 let started = false;
 
@@ -56,15 +58,6 @@ async function loadHero() {
     addLog('warn', 'Storage', 'Could not migrate the saved hero: ' + e.message);
   }
   return legacy || undefined;
-}
-
-/** Puts the saved hero's text back into the form; a cleared hero leaves it blank. */
-function fillHeroFields(hero) {
-  if (hero === undefined) return;
-  const name = document.getElementById('heroName');
-  const desc = document.getElementById('heroDesc');
-  if (name && !name.value) name.value = hero?.name || '';
-  if (desc) desc.value = hero?.description || '';
 }
 
 /** Wires global listeners and restores saved data once the UI is mounted. */
@@ -269,9 +262,8 @@ export function boot() {
     // Init (hydrate maximum storage via IndexedDB)
     (async function initStorage() {
       try {
-        const hero = await loadHero();
-        state.hero = hero || null;
-        fillHeroFields(hero);
+        // Moves a hero from very old versions into IndexedDB, where initProjects finds it.
+        await loadHero();
       } catch (_) {}
       try {
         const dbStories = await idbGet('stories');
@@ -283,6 +275,7 @@ export function boot() {
       renderLibrary();
       renderLogs();
       refreshIcons();
+      await initProjects();
       await updateStorageMeter();
     })();
     // ==================== v15 5-STEP HERO ONBOARDING LOGIC ====================

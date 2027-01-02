@@ -18,7 +18,7 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
-function renderCharacters(list) {
+export function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
   document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
     <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">

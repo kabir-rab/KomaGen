@@ -23,6 +23,12 @@ export let state = {
   readerRTL: false,
   directionFor: null,
   activeStory: null,
+  // The open project (see projects.js). `cast` are its supporting characters:
+  // { id, name, role, description, photo, portrait, keepLikeness }
+  projectId: null,
+  cast: [],
+  comics: [],
+  ready: false,
   pageIndex: 0,
   zoom: 1,
   logs: [],
