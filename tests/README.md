@@ -45,6 +45,7 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `cast.test.mjs` | Character roles, portraits only for named characters, a failed portrait |
 | `splash.test.mjs` | Start screen during a download; never reloads over work |
 | `loaders.test.mjs` | Pencil ring on waiting screens, page counts |
+| `safety.test.mjs` | Word filter blocks real terms and leaves innocent words alone |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered
