@@ -5,6 +5,7 @@ import { escapeHtml } from './security.js';
 import { state } from './state.js';
 import { refreshIcons } from './gates.js';
 import { addLog } from './console.js';
+import { ringMarkup } from './ring.js';
 
 export function getTotalSlides() {
   const n = state.activeStory?.pages?.length || 0;
@@ -101,7 +102,7 @@ const startButton = (place) => `
 const titlePage = () => `
       <div class="reader-slide-inner reader-title flex-col gap-3 px-3 sm:px-16 pt-14 pb-28">
         <div class="cover-enter relative flex-1 min-h-0 w-full">
-          <p data-cover-wait class="absolute inset-0 flex items-center justify-center text-xs text-zinc-400 animate-pulse">Drawing the title page...</p>
+          <div data-cover-wait role="status" class="absolute inset-0 flex items-center justify-center">${ringMarkup({ size: 56 })}<span class="sr-only">Drawing the title page...</span></div>
           <img data-cover alt="Title page" class="hidden absolute inset-0 m-auto max-w-full max-h-full object-contain shadow-2xl" />
         </div>
         ${startButton('shrink-0')}

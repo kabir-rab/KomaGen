@@ -1,10 +1,11 @@
 import { activity } from './uiEvents.js';
 import { stampPage } from './watermark.js';
-import { renderCover } from './compose.js';
+import { coverFor, renderCover } from './compose.js';
 import { jspdf } from '../lib/pdf.js';
 import { state } from './state.js';
 import { addLog } from './console.js';
 import { BOOK, BOOK_KEYWORD } from './pageFormat.js';
+import { hideLoaderOverlay, setLoaderProgress, showLoaderOverlay } from './loader.js';
 
 export function openExtractModal() {
   if (!state.activeStory) return;
@@ -79,12 +80,28 @@ async function downloadAll() {
   }
 }
 
-export function exportStoryPDF(story) {
-  return whileExporting(() => buildPDF(story));
+let buildingPDF = false;
+
+export async function exportStoryPDF(story) {
+  // A second press from the keyboard must not start another build behind the loader.
+  if (buildingPDF || !story?.pages?.length) return;
+  buildingPDF = true;
+  try {
+    showLoaderOverlay('Building PDF', { emoji: '📕', line: 'Building PDF' });
+    await whileExporting(() => buildPDF(story));
+  } finally {
+    hideLoaderOverlay();
+    buildingPDF = false;
+  }
+}
+
+// The pause lets the ring be painted before the next stretch of work.
+async function showPageProgress(done, total) {
+  setLoaderProgress(done, total, `Page ${Math.min(done + 1, total)} of ${total}`);
+  await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
 async function buildPDF(story) {
-  if (!story?.pages?.length) return;
   try {
     const { jsPDF } = jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: [BOOK.width, BOOK.height] });
@@ -101,12 +118,18 @@ async function buildPDF(story) {
       pdf.addImage(dataUrl, fmt, x, y, w, h);
     };
     // Already lettered and marked, so it is not stamped again.
+    // The title page counts as a page of the file.
+    let total = story.pages.length + (coverFor(story) ? 1 : 0);
+    await showPageProgress(0, total);
     const cover = await titlePage(story);
     if (cover) addPicture(cover);
+    else total = story.pages.length;
     for (let i = 0; i < story.pages.length; i++) {
+      await showPageProgress(i + (cover ? 1 : 0), total);
       if (i > 0 || cover) pdf.addPage();
       addPicture(await stampPage(story, story.pages[i], undefined, i + 1));
     }
+    await showPageProgress(total, total);
     // Lets an importing copy of KomaGen keep the title and reading direction, and remove the margin.
     const keywords = ['komagen:wm', BOOK_KEYWORD, ...(cover ? ['komagen:cover'] : []), ...(story.isRTL ? ['komagen:rtl'] : [])].join(' ');
     pdf.setProperties({ title: story.title || 'KomaGen comic', keywords });
@@ -127,13 +150,7 @@ export async function exportStoryPDFByIndex(idx) {
 
 export async function exportComicPDF() {
   if (!state.activeStory?.pages?.length) return;
-  const btn = document.getElementById('exportPdfBtn');
-  const orig = btn.innerHTML;
-  btn.textContent = 'Building PDF...';
-  try {
-    await exportStoryPDF(state.activeStory);
-  } finally {
-    btn.innerHTML = orig;
-    closeExtractModal();
-  }
+  // Closed first, because it sits above the loader.
+  closeExtractModal();
+  await exportStoryPDF(state.activeStory);
 }

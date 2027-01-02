@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import InstallButton from './InstallButton.jsx';
+import PencilRing from './PencilRing.jsx';
 import { state } from '../../features/state.js';
 import { loadApiKey, saveApiKey } from '../../features/security.js';
 import { checkKey, KEY_EVENT } from '../../features/keyCheck.js';
@@ -61,7 +62,8 @@ export default function KeyGate({ children }) {
             <label htmlFor="gateKey" className="block mt-4 font-medium">API key</label>
             <input id="gateKey" type="password" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} className="w-full mt-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2.5 font-mono focus:outline-none focus:border-[#7C5CFC]" />
             {error && <p role="alert" className="mt-2 text-rose-300">{error}</p>}
-            <button type="submit" disabled={status === 'checking' || !draft.trim()} className="mt-4 w-full h-11 rounded-xl bg-[#7C5CFC] font-semibold disabled:opacity-50">
+            <button type="submit" disabled={status === 'checking' || !draft.trim()} className="mt-4 w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFC] font-semibold disabled:opacity-50">
+              {status === 'checking' && <PencilRing size={18} />}
               {status === 'checking' ? 'Checking…' : 'Save and continue'}
             </button>
             {/* The bottom padding leaves room for the install hint under the button. */}

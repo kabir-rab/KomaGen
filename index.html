@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KomaGen — AI Manga Studio</title>
   <meta name="theme-color" content="#0A0A0C" />
+  <meta name="color-scheme" content="dark" />
+  <style>html { background: #0A0A0C; }</style>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -13,10 +15,19 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet" />
 </head>
 <body class="min-h-screen flex flex-col bg-[#0A0A0C] text-[#F4F4F6]">
-  <div id="root" class="contents"></div>
+  <div id="root" class="contents">
+    <!-- Shown until React renders, which replaces it with the same screen (LoadingScreen.jsx). -->
+    <div id="boot-splash" class="kg-splash">
+      <span class="kg-ring" style="width:180px;height:180px;--p:0" aria-hidden="true"><svg viewBox="0 0 200 200"><defs><linearGradient id="kg-grad-boot" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8a3d"/><stop offset="1" stop-color="#b06cff"/></linearGradient></defs><circle cx="100" cy="100" r="68" fill="none" stroke="#2a2444" stroke-width="8" stroke-dasharray="2 9"/><circle class="kg-draw" cx="100" cy="100" r="68" fill="none" stroke="url(#kg-grad-boot)" stroke-width="8" stroke-linecap="round" pathLength="100" transform="rotate(-90 100 100)"/><g class="kg-pen"><g transform="translate(100 32) rotate(38)"><path d="M0 0L7 -14H-7z" fill="#f4d7b5"/><path d="M0 0L2.4 -5H-2.4z" fill="#111"/><rect x="-7" y="-46" width="14" height="32" fill="#ffb020"/><rect x="-7" y="-55" width="14" height="9" rx="3" fill="#ff5c8a"/></g></g></svg><span class="kg-ring-center"><img src="./icons/icon-192x192.png" alt="" class="kg-splash-logo"></span></span>
+      <p class="kg-splash-status"></p>
+      <p class="kg-splash-version"></p>
+      <div class="kg-splash-actions"></div>
+    </div>
+  </div>
+  <!-- Down here so a slow font server does not hold back the start screen. -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet" />
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

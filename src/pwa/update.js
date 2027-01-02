@@ -10,6 +10,7 @@ let ready = false;
 let applying = false;
 let chosen = false; // the user pressed Reload
 let picking = false; // a file picker is open, so coming back to the app is not an idle moment
+let installing = null; // the newer build being downloaded
 let pending = null;
 
 export const subscribe = (fn) => {
@@ -18,6 +19,8 @@ export const subscribe = (fn) => {
 };
 export const isUpdateReady = () => ready;
 export const isApplying = () => applying;
+export const isDownloading = () => installing !== null;
+const notify = () => listeners.forEach((fn) => fn());
 
 const byId = (id) => document.getElementById(id);
 const shown = (el) => Boolean(el) && !el.closest('.hidden');
@@ -38,6 +41,7 @@ function isBusy() {
 
 async function apply() {
   applying = true;
+  notify();
   const worker = (await navigator.serviceWorker.getRegistration())?.waiting;
   if (!worker) return window.location.reload(); // another tab already switched over
   worker.addEventListener('statechange', () => worker.state === 'activated' && window.location.reload());
@@ -60,14 +64,36 @@ export function reloadNow() {
 
 function markReady() {
   ready = true;
-  listeners.forEach((fn) => fn());
-  applyIfIdle();
+  installing = null;
+  applyIfIdle(); // first, so listeners never see a finished download that is about to restart as idle
+  notify();
+}
+
+/** Follows a newer build while it downloads. The first install is not an update, so it is ignored. */
+function track(registration) {
+  const worker = registration?.installing;
+  if (!worker || !registration.active || worker === installing) return;
+  installing = worker;
+  const settle = () => {
+    if (worker.state === 'installing' || installing !== worker) return;
+    if (worker.state === 'installed') return markReady();
+    installing = null; // the download failed
+    notify();
+  };
+  worker.addEventListener('statechange', settle);
+  notify();
+  settle();
 }
 
 const supported = 'serviceWorker' in navigator && !import.meta.env.DEV;
 const registered = new Promise((resolve) => {
   if (!supported) return resolve();
-  registerSW({ immediate: true, onNeedRefresh: markReady, onRegisteredSW: () => resolve(), onRegisterError: () => resolve() });
+  const onRegisteredSW = (url, registration) => {
+    registration?.addEventListener('updatefound', () => track(registration));
+    track(registration); // the download may have started already
+    resolve();
+  };
+  registerSW({ immediate: true, onNeedRefresh: markReady, onRegisteredSW, onRegisterError: () => resolve() });
 });
 
 async function runCheck() {
@@ -77,6 +103,7 @@ async function runCheck() {
   if (!registration.active) return 'current'; // first visit: this is already the newest build
   let failed = false;
   await registration.update().catch(() => { failed = true; });
+  track(registration);
   const worker = registration.installing;
   if (worker) {
     await new Promise((resolve) => {
