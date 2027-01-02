@@ -5,7 +5,7 @@ Nothing here needs a real API key. Google is replaced by a stand-in, so no test 
 | Kind | Where | What it does |
 |---|---|---|
 | Checks | `scripts/check-version.mjs`, `scripts/spec-appendix.mjs --check` | The version matches everywhere; SPEC.md matches the code |
-| Browser tests | `tests/*.test.mjs` | Use the built app in headless Chromium |
+| Tests | `tests/*.test.mjs` | Mostly use the built app in headless Chromium |
 
 ## Set up once
 
@@ -18,7 +18,7 @@ npx playwright install --with-deps chromium
 
 ```bash
 npm run check                 # the checks
-npm test                      # build, then every browser test
+npm test                      # build, then every test
 npm run build && node --test tests/updates.test.mjs   # one file
 ```
 
@@ -27,28 +27,35 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | File | Covers |
 |---|---|
 | `key.test.mjs` | Lock screen, rejected key, key not stored as plain text |
-| `cycle.test.mjs` | Create a comic, fresh start, failed generation and save, PDF export and import |
+| `cycle.test.mjs` | Create a comic, keep it in its project, start fresh, failed drawing and save, PDF export and import |
+| `projects.test.mjs` | Projects save as you go, reopen, rename, duplicate and delete; migration of the earlier hero; deleting its photo |
 | `hero.test.mjs` | Photo upload, likeness rules, removed photo stays removed |
-| `install.test.mjs` | Install arrow and installed app |
-| `updates.test.mjs` | New build applied when idle, held while busy, offline start |
-| `pageShape.test.mjs` | 2:3 pages, print quality, retry when a setting is refused |
-| `bookPdf.test.mjs` | 6 × 9 PDF and import without a second margin |
-| `realistic.test.mjs` | Keep realistic features is on by default |
-| `coverArt.test.mjs` | Cover request, saved cover, a failed cover |
+| `heroEdit.test.mjs` | Edits send only what was picked; typed changes; undo; page rules for changes |
+| `realistic.test.mjs` | Keep realistic features is on by default, an off choice is kept, a text hero is not realistic |
+| `steps.test.mjs` | Going back through the steps of both editors and redoing them; undo of a redraw; photos changed or removed |
+| `storyStages.test.mjs` | Storyline confirmed before scenes; character cards, Add from Cast and Remove; stale scenes; renames; older saves |
+| `editLink.test.mjs` | Opening the hero or a character from the story, and getting back |
+| `castStudio.test.mjs` | Cast editor: picture upload, consent, likeness, changes, redraw, undo, link with the storyline |
+| `cast.test.mjs` | Roles, up to three portraits for named characters, which pictures a page gets, a failed portrait |
+| `castPages.test.mjs` | A page is sent the real picture of each locked character on it; what marks pages for redraw |
+| `sceneWho.test.mjs` | No description is sent for a character with a picture; the scene writer lists who is in each panel |
+| `whoInPage.test.mjs` | Who's in this page ticks, the pictures sent and the previous page; What was sent; New character |
+| `titleCard.test.mjs` | The Title page card: cover ticks, redraw, reopening the project |
+| `coverArt.test.mjs` | Cover request on a new comic, saved cover, a failed cover, realistic hero |
+| `coverRedraw.test.mjs` | Redrawing only the title page: what is sent, failures, second tap, project left behind |
 | `titleArt.test.mjs` | Lettering is repeatable, varies by seed, suits each style |
-| `titlePage.test.mjs` | Title page in the reader, PNG, PDF and import |
-| `marks.test.mjs` | Logo and page title marks |
-| `readerLayout.test.mjs` | The reader fits every screen size; nothing at the top |
+| `titlePage.test.mjs` | Title page in the reader, PNG, PDF and import; older comics; fallback |
+| `redraw.test.mjs` | Only changed pages are redrawn; versions; title-only change; failures |
+| `pageShape.test.mjs` | 2:3 pages, print quality, retry when a setting is refused |
 | `pageHeader.test.mjs` | No title or page number is requested in the art |
-| `heroEdit.test.mjs` | Edits change only what was picked; undo |
-| `storyStages.test.mjs` | Plot confirmed before scenes; stale scenes blocked |
-| `cast.test.mjs` | Character roles, portraits only for named characters, a failed portrait |
-| `splash.test.mjs` | Start screen during a download; never reloads over work |
+| `marks.test.mjs` | Logo, title and page number marks; imported pages; hero download |
+| `bookPdf.test.mjs` | 6 × 9 PDF and import without a second margin; import size |
+| `readerLayout.test.mjs` | The reader fits every screen size |
 | `loaders.test.mjs` | Pencil ring on waiting screens, page counts |
-| `safety.test.mjs` | Word filter blocks real terms and leaves innocent words alone |
-| `projects.test.mjs` | Projects save, reopen, migrate the earlier hero and delete |
-| `castStudio.test.mjs` | Cast editor, picture upload and portraits |
-| `redraw.test.mjs` | Only changed pages are redrawn; versions |
+| `splash.test.mjs` | Loading screen during a download; never reloads over work |
+| `updates.test.mjs` | New build applied when idle, held while busy, offline start |
+| `install.test.mjs` | Install arrow and installed app |
+| `safety.test.mjs` | Word filter catches listed terms and disguises and leaves innocent words alone |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

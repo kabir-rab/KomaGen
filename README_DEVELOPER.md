@@ -1,6 +1,6 @@
 # KomaGen: developer guide
 
-**Version 1.0.0-beta.50.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
+**Version 1.0.0-beta.51.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
 
 ## Stack
 
@@ -14,7 +14,7 @@
 | `lucide` | Icons |
 | `@fontsource/*` | Title page fonts (SIL Open Font Licence) |
 | Google Gemini API | Story text and images, called from the browser |
-| Playwright and `node --test` | Tests |
+| Playwright and `node --test` | Tests and guide screenshots |
 
 There is no backend. Data stays in the browser, apart from what is sent to Google.
 
@@ -36,10 +36,20 @@ Opening `index.html` from disk does not work. To test on a phone, use the publis
 ```bash
 npx playwright install --with-deps chromium   # once
 npm run check                                 # version and spec checks, a few seconds
-npm test                                      # builds, then runs the browser tests
+npm test                                      # builds, then runs the tests
 ```
 
 Details, and how to add a test, are in [tests/README.md](tests/README.md).
+
+## Guide pictures
+
+The pictures in **How it works** and the README are `public/guide/1-key.jpg` to `8-reader.jpg`. Retake them when a screen they show changes:
+
+```bash
+npm run screenshots      # builds, then writes public/guide/
+```
+
+It needs the Playwright browser from the test set-up, and no API key. `scripts/screenshots.mjs` drives the built app on a phone-sized screen and answers for Google with the made-up characters in `scripts/sample-art.mjs`, so the pictures never show a real person. Look at the pictures before committing them. If you add, remove or rename one, update the steps in `components/modals/InfoModal.jsx`, `README.md` and `SPEC.md`.
 
 ## Change something
 
@@ -47,12 +57,12 @@ One branch and one version for each feature or fix.
 
 ```bash
 git checkout main && git pull
-git checkout -b v1.0.0-beta.31     # the next version
+git checkout -b v1.0.0-beta.N      # N is the next version number
 npm run bump                       # version, release date and documents
 # make the change, add a test, update the documents
 npm run spec                       # if data or prompts changed
 npm run check && npm test
-git add -A && git commit -m "v1.0.0-beta.31: what changed"
+git add -A && git commit -m "v1.0.0-beta.N: what changed"
 git push -u origin HEAD
 ```
 
@@ -60,7 +70,7 @@ When **Tests** is green, merge into `main`:
 
 ```bash
 git checkout main && git pull
-git merge --no-ff v1.0.0-beta.31 -m "Merge v1.0.0-beta.31: what changed"
+git merge --no-ff v1.0.0-beta.N -m "Merge v1.0.0-beta.N: what changed"
 git push
 ```
 
@@ -90,19 +100,21 @@ To undo a release for good, revert its merge commit on `main` and give the rever
 src/
   main.jsx, App.jsx     start-up and screen tree
   appInfo.js            version and release date shown in About
-  components/           screens (projects, hero, cast, create, library, reader), layout and dialogs
+  components/           screens (projects, hero, cast, create, library, reader), shared controls, layout and dialogs
   features/             app logic, one concern per file
+  lib/                  icons and PDF loading
   pwa/                  updates and install
   styles/               Tailwind entry and custom CSS
-public/                 icons and guide pictures
-scripts/                version, spec and screenshot tools
-tests/                  browser tests
+public/icons/           app icons
+public/guide/           pictures for How it works and the README
+scripts/                version, spec and screenshot tools, and the made-up art
+tests/                  tests, with shared helpers
 ```
 
 ## How it fits together
 
-- React renders the markup once. `features/` then changes the DOM by id. Do not add React state for those elements, or a re-render can overwrite them.
-- `boot.js` puts every feature function on `window`, because generated markup calls them by name.
+- On the Hero, Story, Library and Reader screens React renders the markup once and `features/` changes the DOM by id. Do not add React state for those elements, or a re-render can overwrite them. The Projects and Cast screens are ordinary React state.
+- `boot.js` puts the feature modules' functions on `window`, because generated markup calls some by name.
 - `state.js` holds the shared state. Comics are saved in IndexedDB `komagen_db_v6`.
 - A project (`projects.js`, database `komagen_projects`) is a saved copy of the hero and story screens. Opening one fills the screens; closing it saves and clears them. Anything new that belongs to a project must be added to `capture()` and `show()`.
 - React leaves out clicks on a button rendered with `disabled`, even if code later enables it. Enable and disable from one side only.
@@ -113,8 +125,8 @@ tests/                  browser tests
 ## Common changes
 
 - **Art style, genre or default model:** `features/config.js`, then `npm run spec`.
-- **Prompts:** `features/generate.js`, `comic.js`, `likeness.js` and `safety.js`, then `npm run spec`.
-- **Guide pictures:** `npm run screenshots`.
+- **Prompts:** `features/generate.js`, `storyDraft.js`, `comic.js`, `castArt.js`, `coverArt.js`, `likeness.js` and `safety.js`, then `npm run spec`.
+- **Guide pictures:** see above.
 - **Saved data:** older saves must keep loading. Keys are listed in [SPEC.md](SPEC.md).
 
 ## Licence

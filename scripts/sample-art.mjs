@@ -58,4 +58,4 @@ export const pages = [
   ),
 ];
 
-export const cover = svg(800, 1200, `${sky(0, 0, 800, 1200, '#312e81', '#fb923c', 'cv')}<circle cx="560" cy="320" r="190" fill="#fde68a"/><path d="M0 930 Q400 780 800 960 V1200 H0Z" fill="#1e1b4b"/>${place(kira, 110, 240, 1.6)}${place(pip, 470, 600, 0.9)}`);
+export const cover = svg(800, 1200, `${sky(0, 0, 800, 1200, '#312e81', '#fb923c', 'cv')}<circle cx="560" cy="320" r="190" fill="#fde68a"/><path d="M0 930 Q400 780 800 960 V1200 H0Z" fill="#1e1b4b"/>${place(kira, 110, 240, 1.6)}${place(vex, 430, 330, 1.15)}`);

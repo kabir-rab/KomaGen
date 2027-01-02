@@ -3,11 +3,13 @@ import { closeInfoModal } from '../../features/settings.js';
 
 const STEPS = [
   ['1-key', 'Add your key', 'Paste your Gemini API key and tap “Save and continue”.'],
-  ['2-name', 'Name your hero', 'Tap “New project”, type your hero’s name, then tap “Next”.'],
-  ['3-mode', 'Create your hero', 'Describe them in words, or upload a picture you have permission to use.'],
-  ['4-story', 'Write a story', 'In your project, open Story, type your idea, pick a style and page count, then follow the three tabs.'],
-  ['5-library', 'Find your stories', 'Saved stories are in Library. Tap one to open it, or export a PDF.'],
-  ['6-reader', 'Read and share', 'Swipe or use the arrows to turn pages. The download button exports your story.'],
+  ['2-project', 'Start a project', 'Tap “+ New project”.'],
+  ['3-hero', 'Make your hero', 'On the Hero tab, name them, then describe them or upload a picture you have permission to use.'],
+  ['4-cast', 'Add your cast (optional)', 'On the Cast tab, tap “+ Add character” for villains, friends or pets.'],
+  ['5-story', 'Write the story', 'On the Story tab, type your idea, tap “Draft Storyline”, check it, then tap “Confirm & create scenes”.'],
+  ['6-pages', 'Choose who’s on each page', 'Tick who appears on the title page and each page, then tap “Confirm & Generate Comic Pages”.'],
+  ['7-library', 'Find your comics', 'Open Library and tap a comic to read it.'],
+  ['8-reader', 'Read and export', 'Swipe or use the arrows to turn pages. Tap the download button to export.'],
 ];
 
 export default function InfoModal() {

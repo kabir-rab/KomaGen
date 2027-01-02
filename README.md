@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.50.** Beta: expect some rough edges.
+**Version 1.0.0-beta.51.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -17,25 +17,15 @@ KomaGen is a free, open-source manga studio that runs in your browser. Create a 
 Making short personal comics without needing to draw: for fun, storyboarding ideas or trying out characters.
 
 ## Features
-- **Projects:** keep each comic's hero, cast, story and versions together, and come back to them
-- Create a hero from a description or a picture, in five guided steps
-- An optional supporting cast, described or drawn from your own pictures
-- Edit a page's scenes and redraw only what changed
-- Plan a story, edit its storyline and panels, then render the pages
-- Choose genre, art style, page count and right-to-left reading
-- Keep realistic features (on by default): keep your face, build, beard and hair from a photo
-- Villains and supporting characters that look the same from page to page
-- Keep stories in a library and read them with zoom and full screen
-- Share comics as PDF files, and import ones others send you
-- Page numbers, the story title and a small KomaGen logo along the bottom of pages and exports
-- A title page for every comic, lettered to match your art style
-- Book-shaped pages: every page is portrait, and PDFs are 6 × 9 inches
-- Export to PDF or PNG
-- Install it like an app on Android, iPhone, iPad and desktop
-- Read saved stories offline (creating needs the internet)
+- Keep each comic's hero, cast, story and versions together in a project
+- Make a hero, and villains, friends or pets, from a description or a picture
+- Plan a story, edit each page's scenes, and choose genre, art style, page count and reading direction
+- Change a comic later and redraw only what changed
+- Read in the app, export to PDF or PNG, and import PDF comics others send you
+- Install it like an app on Android, iPhone, iPad and desktop, and read saved comics offline (creating needs the internet)
 
 ## Install it
-- **Android, Chrome or Edge:** tap **Get app** at the top.
+- **Android, Chrome or Edge:** tap **Get app** (the download button on small screens) at the top.
 - **iPhone and iPad:** open the site in Safari, tap **Share**, then **Add to Home Screen**.
 
 ## Updates
@@ -45,58 +35,92 @@ If you used a version before beta.28, close every KomaGen tab or the installed a
 
 ## How to use it
 
-KomaGen opens on **Projects**. Tap **+ New project**. A project keeps its hero, supporting cast, story and comics, and saves as you go. Open it again at any time. Use **⋯** to rename, duplicate or delete it; deleting a project leaves its comics in the Library. A hero you saved in an earlier version is copied into your first project.
+The screenshots use made-up, drawn sample characters.
 
 ### 1. Add your key
-<img src="public/guide/1-key.jpg" alt="Add your key" width="260">
+<img src="public/guide/1-key.jpg" alt="The screen for adding your Gemini API key" width="260">
 
-### 2. Name your hero
-<img src="public/guide/2-name.jpg" alt="Name your hero" width="260">
+Paste your Gemini API key and tap **Save and continue**. See [Getting your own API key](#getting-your-own-api-key). You can change it later from the settings cog, under **API key and models**.
 
-### 3. Create your hero
-<img src="public/guide/3-mode.jpg" alt="Create your hero" width="260">
+### 2. Start a project
+<img src="public/guide/2-project.jpg" alt="The list of projects" width="260">
 
-When you customise your hero, only what you pick is changed. **Undo last change** takes you back. Some hairstyles add hair.
+Tap **+ New project**. A project keeps its hero, supporting cast, story and comics, and saves as you go. Use **⋯** to rename, duplicate or delete it. Deleting a project leaves its comics in the Library. A hero saved in an early version of KomaGen is copied into your first project.
 
-### Supporting cast (optional)
-While making or editing a character, tap any step in the bar at the top, or **Back**, to redo it. Nothing changes until you tap **Generate**, and **Undo** brings the previous drawing back.
+Inside a project, move between **Hero**, **Cast** and **Story** at the top.
 
-On the **Cast** screen, add villains, friends or pets. It works like making your hero:
+### 3. Make your hero
+<img src="public/guide/3-hero.jpg" alt="A finished hero on the Customise step" width="260">
 
-1. Give a name and role, and choose **Person** or **Pet**.
+1. Type a name and tap **Next**.
 2. Choose **Text to Character** or **Upload Image**.
-3. Describe them, or add a picture, then tap **Generate**. With a picture there is no description box: the picture decides how they look. **Keep realistic features** keeps their face, body, hair and markings.
-4. Pick a hairstyle, outfit or colour, or type a change such as “make the cat a bit chubbier”, then tap **Apply Changes**. Only that is changed, and **Undo** takes it back. Pets get fur colour and accessories.
+3. Describe your hero, or add a picture, then tap **Generate**. **Keep realistic features** (on to start with) keeps your face, body shape, beard and hairstyle from a photo.
+4. Pick a hairstyle, outfit or colour, or type a change, then tap **Apply Changes / Regenerate**. Only what you ask for is changed, and **Undo last change** takes you back. Some hairstyles add hair.
 
-Each drawing or change is one image request. A character’s picture is also sent with each comic page they appear on. Only upload pictures of people who have agreed, and never of children.
+Tap a step in the bar at the top, or **Back**, to go back. Nothing changes until you generate or apply a change.
 
-### 4. Write a story
+### 4. Add a supporting cast (optional)
+<img src="public/guide/4-cast.jpg" alt="The supporting cast, with a cat and a villain" width="260">
 
-The storyline lists your characters as cards. Characters already in your Cast come in with their own looks; anyone the story invents is added to your Cast and tagged **New**. Tap a card to edit that character, then **Back to story**. **Remove from story** keeps them in your Cast.
+On **Cast**, tap **+ Add character** to add a villain, friend or pet. Give them a name and role, choose **Person** or **Pet**, then carry on as you did for your hero. Pets get fur colour and accessories.
 
-Once the scenes are written, each page has **Who’s in this page**. Everyone in your Cast is listed, so you can tick someone the scene never mentions; ticked characters have their pictures sent with that page. **+ New character** adds one. After a page is drawn, **What was sent** lists the pictures that went with it.
+With a picture there is no description box, because the picture decides how they look. **Keep realistic features** keeps their face, body shape and hair, or a pet's coat and markings. Only upload pictures of people who have agreed, and never of children.
 
-The first card is the **Title page**, with its own **Who’s on the cover** ticks (your villain to start with). The cover is drawn in the style of your first page, and **Redraw title page** redraws just that, for one image.
+### 5. Write your story
+<img src="public/guide/5-story.jpg" alt="The storyline's characters shown as cards" width="260">
 
+1. **Plot:** type your idea, pick a genre, art style and 1 to 4 pages, turn on right-to-left reading if you like, then tap **Draft Storyline**.
+2. **Storyline:** check the title and summary, and the cards for your characters. Characters from your Cast keep their own looks. Anyone the story invents is added to your Cast and tagged **New**.
+3. Tap **Confirm & create scenes**.
 
-First check the title, plot and characters. Each character has a role (villain, ally or other) and a description of how they look, which you can edit. To keep them looking the same on every page, KomaGen draws a reference picture of up to three of the characters named in your scenes, villains first. Each one is an extra image request on your Gemini key. Then tap **Confirm & create scenes**. If you later change the plot or who is in it, create the scenes again.
+Tap a card to edit that character, then **Back to story**. Use **+ Add from Cast** or **+ New character** to add someone. **Remove from story** keeps them in your Cast.
 
-To change part of your comic, open step 3, tap **Edit** on a page, change its panels and tap **Save**. **Redraw changed pages** makes a new version and only draws, and charges for, what changed. A new title costs nothing. Changing the hero, art style, genre, reading direction or print quality means drawing every page again. Earlier versions stay in your Library. Comics made before Projects can't be partly redrawn.
-<img src="public/guide/4-story.jpg" alt="Write a story" width="260">
+### 6. Check the pages and make your comic
+<img src="public/guide/6-pages.jpg" alt="The title page card and the first page's scene" width="260">
 
-### 5. Open your library
-<img src="public/guide/5-library.jpg" alt="Open your library" width="260">
+- **Edit** on a page changes its panels. Tap **Save** when done.
+- **Who's in this page:** tick anyone in your Cast, even if the scene does not mention them. Their pictures are sent with that page. Your hero is always included.
+- **Title page:** tick **Who's on the cover** (your first villain to start with).
 
-### Title pages
-Each new comic gets its own cover art and random title lettering in the style you picked. It stays the same every time you open it, and it is included in your PDF and image downloads. The cover art is one extra image from Google for each comic. Comics made earlier get a title over their first page at no cost.
+Draw your hero first, then tap **Confirm & Generate Comic Pages**. Afterwards, **What was sent** on each card lists the pictures that went with it.
 
-### Printing as a book
-The PDF has 6 × 9 inch pages with a white margin. Before you make a comic, turn on **Print quality** for sharper pages. It uses more storage, may cost more with Google, and some image models can't do it. Comics made earlier keep their old shape and sharpness. Printers usually need more pages than one comic has.
+### 7. Find it in the Library
+<img src="public/guide/7-library.jpg" alt="The Library of saved stories" width="260">
 
-### 6. Read and export
-<img src="public/guide/6-reader.jpg" alt="Read and export" width="260">
+Tap a comic to read it, **PDF** to export it, or the bin to delete it. **Import a PDF comic** adds one someone sent you (up to 40 pages and 50 MB).
 
-**Projects and pictures are saved on this device only and are not encrypted.** Tap your photo on the project page to view, replace, download or delete it. Clearing your browser's data removes your projects, so export comics you want to keep.
+### 8. Read and share
+<img src="public/guide/8-reader.jpg" alt="A title page open in the Reader" width="260">
+
+Swipe or use the arrows to turn pages, pinch to zoom, and use the button at the top for full screen. Tap the middle of the page to hide the controls. The download button saves the whole comic as a PDF, or pages as PNG pictures.
+
+## Title pages
+Each comic you make gets its own cover art and title lettering to suit the art style. It stays the same every time you open it, and is included in your PDF and image downloads. The art is drawn to match your first page. If it can't be made, the first page is used instead. Comics made before title pages get a title over their first page at no cost.
+
+## Printing as a book
+Every page is portrait, and PDFs have 6 × 9 inch pages with a white margin. For sharper pages, turn on **Print quality** before you make the comic. It uses more storage, may cost more with Google, and some image models can't do it. Comics made earlier keep their old shape and sharpness. Printers usually need more pages than one comic has.
+
+## Changing a comic
+Open **Story**, go to **3. Scenes**, make your changes, then tap the **Redraw … changed pages** button. This makes a new version and reuses the unchanged pages and the title page. Earlier versions stay in your Library.
+
+- A new title costs nothing.
+- Changing the hero's drawing, art style, genre, reading direction or print quality means drawing every page again.
+- If you change the summary, who is in the story, a character's role, your hero's name, the page count, genre, art style or reading direction, create the scenes again first. This replaces your page edits.
+- **Redraw title page** redraws only the cover.
+- Comics made before projects can't be partly redrawn.
+
+## What uses image requests
+Your Gemini key pays for each picture:
+
+- Each time you generate or change a hero or character: one image.
+- A new comic: one for each page, one for the title page, and one for each character portrait it still needs (up to three of the characters in your scenes, villains first). A saved portrait is reused.
+- Redrawing changed pages: one for each of those pages, plus any missing portraits. The button shows the number.
+- **Redraw title page:** one image.
+
+**Undo** is free. Drafting the storyline and scenes also sends requests to Google, using the text model.
+
+## Privacy
+**Projects and pictures are saved on this device only and are not encrypted.** When you generate, what is needed is sent to Google. Tap your photo on the project page to view, replace, download or delete it. Clearing your browser's data removes your projects and comics, so export the ones you want to keep.
 
 ## Getting your own API key
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.
