@@ -43,6 +43,8 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `heroEdit.test.mjs` | Edits change only what was picked; undo |
 | `storyStages.test.mjs` | Plot confirmed before scenes; stale scenes blocked |
 | `cast.test.mjs` | Character roles, portraits only for named characters, a failed portrait |
+| `splash.test.mjs` | Start screen during a download; never reloads over work |
+| `loaders.test.mjs` | Pencil ring on waiting screens, page counts |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered
