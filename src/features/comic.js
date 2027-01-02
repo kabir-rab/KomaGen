@@ -18,6 +18,7 @@ import { renderLibrary } from './library.js';
 import { renderReader } from './reader.js';
 import { switchTab } from './ui.js';
 import { createCoverArt } from './coverArt.js';
+import { roster } from './roster.js';
 import { castList, castRule, charactersOnPage, createPortrait, portraitCast, portraitLabel } from './castArt.js';
 
 export const PAGE_LAYOUT_ARCHETYPES = [
@@ -329,7 +330,7 @@ async function makeComic(plan) {
     const totalPages = (script.pages || []).length;
     const redraw = plan ? plan.redraw : script.pages.map((_, i) => i);
     const heroName = state.hero?.name || '';
-    const cast = castList(script.characters?.supporting);
+    const cast = castList(roster());
     // A portrait already saved in the project is reused: it is only paid for once.
     const portraits = new Map();
     for (const { name } of cast) {

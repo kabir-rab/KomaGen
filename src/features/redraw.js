@@ -4,6 +4,7 @@ import { charactersOnPage, portraitCast } from './castArt.js';
 import { castMember, isLocked, memberById, savedPortrait } from './castStore.js';
 import { roleOf } from './gates.js';
 import { isPrintQuality } from './pageFormat.js';
+import { roster } from './roster.js';
 import { state } from './state.js';
 
 function hash(value) {
@@ -25,7 +26,7 @@ const globalKey = () => ({
   print: isPrintQuality(),
 });
 
-const named = () => (state.draftScript?.characters?.supporting || []).filter((c) => c.name);
+const named = () => roster();
 
 // The panels, and the look of each supporting character named in them.
 function pageKey(page) {
@@ -43,7 +44,7 @@ function pageKey(page) {
 export const drawnKeys = () => ({ global: globalKey(), pages: (state.draftScript?.pages || []).map(pageKey) });
 
 /** The newest comic version of the open project, if it is still in the Library and records what it was drawn from. */
-function latestComic() {
+export function latestComic() {
   const comic = state.comics.reduce((best, c) => (!best || c.version > best.version ? c : best), null);
   if (!comic?.keys) return null;
   const story = state.stories.find((s) => s.id === comic.storyId);
