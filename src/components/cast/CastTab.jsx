@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ART_STYLES } from '../../features/config.js';
 import { state } from '../../features/state.js';
-import { deleteCharacter, drawPortrait, getCharacter, joinStoryRow, listCharacters, readPicture, readStoryline, saveCharacter } from '../../features/castStudio.js';
+import { changePortrait, deleteCharacter, drawPortrait, getCharacter, joinStoryRow, listCharacters, readPicture, readStoryline, saveCharacter, undoChange } from '../../features/castStudio.js';
 import { openLightbox } from '../../features/lightbox.js';
 import { confirmAction } from '../../features/settings.js';
 import { subscribeProjects } from '../../features/projects.js';
@@ -12,7 +12,7 @@ import CharacterList from './CharacterList.jsx';
 
 export default function CastTab() {
   const [, setTick] = useState(0);
-  // { id, created, original, form: { name, role, description }, wantsPicture, note }
+  // { id, created, original, form: { name, role, description }, wantsPicture, note, change }
   const [editing, setEditing] = useState(null);
   const editingRef = useRef(null);
   const fileRef = useRef(null);
@@ -39,7 +39,7 @@ export default function CastTab() {
   const open = (id) => {
     const c = id ? getCharacter(id) : null;
     const form = { name: c?.name || '', role: c?.role || 'other', description: c?.description || '' };
-    setEditing({ id: id || crypto.randomUUID(), created: !id, original: form.name, form, wantsPicture: Boolean(c?.photo), note: '' });
+    setEditing({ id: id || crypto.randomUUID(), created: !id, original: form.name, form, wantsPicture: Boolean(c?.photo), note: '', change: '' });
     window.scrollTo(0, 0);
   };
 
@@ -78,6 +78,16 @@ export default function CastTab() {
     refresh();
   };
 
+  const setChange = (change) => setEditing((now) => now && { ...now, change });
+
+  const apply = async () => {
+    const { id, change } = editing;
+    note('');
+    if (await changePortrait(id, change)) setChange('');
+    else note('The change could not be made, so the portrait is as it was. Please try again; the activity log says why.');
+    refresh();
+  };
+
   const remove = async () => {
     const name = editing.form.name.trim() || 'this character';
     const ok = await confirmAction('Delete character', `Delete ${name}, with their pictures, from the cast and the storyline?`, 'Delete');
@@ -105,6 +115,9 @@ export default function CastTab() {
           onRemovePhoto={() => { save({ photo: null }); setEditing((now) => ({ ...now, wantsPicture: false })); }}
           onLikeness={(keepLikeness) => save({ keepLikeness })}
           onDraw={draw}
+          onChangeText={setChange}
+          onApply={apply}
+          onUndo={() => { undoChange(editing.id); note(''); refresh(); }}
           onView={openLightbox}
           onDelete={remove}
           onBack={finish}

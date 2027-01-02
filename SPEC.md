@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.43.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.44.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -42,7 +42,7 @@ After the loading screen, if the app is not installed and can be, an arrow point
 The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". An open project shows its home: 1 Hero, 2 Supporting cast, 3 Story, 4 Comic (versions, **Read**), and the original photo, which can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
 
 ### Supporting cast (optional)
-List and editor: name, role, look, describe only or upload a picture (same warning as the hero; 1024 px), **Keep real likeness** (on by default), **Draw portrait** or redraw (one image), full-size view, remove, delete. With likeness on, send the picture with instructions to keep face, body shape, hair and markings, for people and animals. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
+List and editor: name, role, look, describe only or upload a picture (same warning as the hero; 1024 px), **Keep real likeness** (on by default), **Draw portrait** or redraw (one image), full-size view, remove, delete. With likeness on, send the picture with the hero's strength of likeness rules, worded for people and animals, without the written description and without a requested aspect ratio. **Describe changes** edits the current portrait: send the portrait, then the picture when likeness is on, asking for only that change. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
 
 ### Hero, five steps
 A preview stage sits above. A restart button asks, then clears the hero.
@@ -96,12 +96,12 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. A failed portrait is logged and the page relies on the description. Portraits are saved in the project and reused; the cover does not use them.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
 
-**Versions and partial redraw.** Each version records fingerprints of the global settings (hero picture and likeness changes, art style, genre, direction, print quality) and of each page (panels, and the characters on it with look and portrait), plus its layouts. Changed pages only are redrawn into a new Library story that reuses the other pictures, the cover art and the layouts, sending the previous page for continuity. A change of title alone uses no requests. A changed global setting redraws everything.
+**Versions and partial redraw.** Each version records fingerprints of the global settings (hero picture and likeness changes, art style, genre, direction, print quality) and of each page (panels, and the characters on it with look and portrait; with likeness on, their picture in place of the description), plus its layouts. Changed pages only are redrawn into a new Library story that reuses the other pictures, the cover art and the layouts, sending the previous page for continuity. A change of title alone uses no requests. A changed global setting redraws everything.
 
 Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78, or 2528 px at 0.9 with **Print quality** (off by default; the previous-page reference stays at 1280 px).
 
@@ -140,7 +140,7 @@ Every new comic has a title page before page 1.
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
 | `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
-| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
+| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness, changes, history}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
 | `localStorage` | `komagen_projects_migrated` | The earlier hero has been copied |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
 
@@ -410,6 +410,34 @@ export function realisticPageRule(style, changes) {
     ? ` The user changed these after the photo was taken: ${list}. These changes override the real photo: follow the character sheet for them in every panel.`
     : '';
   return `CRITICAL LIKENESS: the hero is a real person. The character sheet shows their design and outfit; the real photo is the authority on their face, hair, beard and build${list ? ', except for the changes listed below' : ''}. Keep them identical in every panel, angle and expression.${override} ${scope(c)}${lock(c)} ${renderStyle(style)}`;
+}
+
+// ---- Supporting characters: the same promise as for the hero, but the subject may be a person or an animal.
+
+const quoted = (changes) => (changes || []).filter(Boolean).map((text) => `"${text}"`).join('; ');
+
+// Typed changes can name anything, so they outrank the rules.
+function castLock(changes) {
+  const scope = quoted(changes) ? 'The following rules apply only to what the requested changes do not explicitly alter; face shape and facial features stay the same unless a change names them. ' : '';
+  return `${scope}Do NOT stylize, reshape, beautify or idealize any feature. Keep realistic proportions. Match the subject in the picture exactly. For a person: face shape, forehead, jawline, chin and cheekbones; eye size, shape, spacing and eyelids; eyebrows; nose; lips and mouth; ears; skin tone, apparent age, wrinkles, moles, scars and glasses; hairstyle, hairline, thinning areas, hair colour and facial hair; body shape, build, weight and height proportions. For an animal: the same species and breed, head shape, muzzle, eyes and eye colour, ears, coat length, colours and markings, body shape, size and tail; never make it human, and give it no clothes it is not wearing. A colour change recolours the existing hair or fur only: same length, cut and hairline, and no added hair. No enlarged anime eyes, no pointed chin, no tiny nose. Add nothing that is not there.`;
+}
+
+/** A first drawing (or a redraw) from the user's picture, keeping any changes already asked for. */
+export const castPhotoPrompt = (name, style, changes, guard) => {
+  const asked = quoted(changes);
+  return `Character reference portrait for a comic. The attached picture shows ${name}, who may be a person or an animal. Redraw exactly this subject as an illustrated comic character, instantly recognisable to someone who knows them: facing the viewer, on a plain light grey background with no scenery. Show as much of the body as the picture shows (the whole body only if the picture shows it), and draw only this ONE subject.${asked ? ` Apply these changes the user asked for, and no others: ${asked}.` : ''} ${castLock(changes)} Where something is not visible in the picture, keep it consistent with what is. ${renderStyle(style)} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks or speech bubbles. ${guard}`;
+};
+
+/** `now` is the change being asked for; `prior` holds earlier ones. With `locked`, the user's picture is sent second. */
+export function castEditPrompt(name, style, now, prior, locked, guard) {
+  const kept = quoted(prior);
+  return `Edit the first image, the comic character ${name}.${locked ? ' The second image is the real picture and is the authority on likeness for everything that has not been changed.' : ''} Change ONLY this: "${now}". Everything not named in that change stays identical to the first image, including face, body, pose, framing, background and art style.${kept ? ` Earlier changes already in the first image stay unless this one replaces them: ${kept}.` : ''} ${locked ? `${castLock([...(prior || []), now])} ` : ''}${renderStyle(style)} ${guard}`;
+}
+
+/** What a comic page is told about a character whose real picture is attached. */
+export function castPageRule(name, changes) {
+  const asked = quoted(changes);
+  return `CRITICAL LIKENESS: ${name} is real. The image labelled "Real picture of ${name}" is the authority on their face, hair or fur, markings and build${asked ? `, except for these changes the user made, which override the picture (follow the reference portrait for them): ${asked}` : ''}. Keep them identical in every panel, angle and expression. ${castLock(changes)}`;
 }
 ```
 
@@ -814,8 +842,11 @@ async function makeComic(plan) {
       setLoaderProgress(done++, steps, plan ? `Redrawing page ${idx + 1} (${redraw.indexOf(idx) + 1} of ${redraw.length})` : `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
       const present = charactersOnPage(p, cast, heroName);
-      for (const { name } of present) {
+      for (const { id, name } of present) {
         if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+        // The same member that castRule writes the likeness rules for.
+        const member = memberById(id) || castMember(name);
+        if (isLocked(member)) parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
       }
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
@@ -901,36 +932,77 @@ export function portraitCast(pages, cast, heroName) {
   return cast.filter((c) => named.has(c)).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]).slice(0, MAX_PORTRAITS);
 }
 
-export const portraitPrompt = (character, style) =>
-  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+// What the user typed in “Describe changes” earlier, so that drawing them again keeps it.
+const askedFor = (changes) => (changes?.length
+  ? ` The user then changed: ${changes.map((text) => `"${text}"`).join('; ')}. These changes override the look and the picture.`
+  : '');
 
-/** For a character with an uploaded picture, which is sent with the request. */
-export const picturePrompt = (character, style, keepLikeness) => {
+export const portraitPrompt = (character, style, changes) =>
+  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}.${askedFor(changes)} Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+
+/** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
+export const picturePrompt = (character, style, changes) => {
   const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
-  const subject = keepLikeness
-    ? `Redraw exactly this subject as a comic character, instantly recognisable to someone who knows them: the same face, head shape, eyes, nose, mouth and ears; the same body shape, build and proportions; the same hair or fur, colours, markings, scars, glasses and other distinguishing features. Do NOT stylise, beautify, reshape or idealise any feature, and add none that is not there. An animal or pet stays an animal of the same species and breed with the same coat pattern; never make it human, and give it no clothes it is not wearing. The art style applies only to linework, shading and colour, never to anatomy or features.`
-    : `Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.`;
-  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. ${subject}${notes} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${notes}${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };
+
+const styleOf = (styleId) => (ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0]).prompt;
+const picturePart = (url) => ({ inlineData: parseDataUrl(url) });
+// No imageConfig, as for the hero: a fixed shape would have the model reframe, and so redraw, the subject.
+const unshaped = () => pageConfigs(false).slice(-1);
+
+// Sends one portrait request and returns the picture as it came.
+async function requestPortrait(parts, configs, label) {
+  const res = await requestPage(parts, configs, label);
+  const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
+  if (!image) throw new Error('No image returned');
+  return `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
+}
+
+// A picture that cannot be read comes back unchanged; it must not reach a page request.
+async function readable(raw, work) {
+  const portrait = await work(raw);
+  if (portrait === raw) throw new Error('The picture could not be read');
+  return portrait;
+}
+
+const keptShape = (raw) => readable(raw, (url) => compressDataUrl(url, STANDARD_SIDE, 0.8));
 
 /** Resolves to an image data URL, or null if it could not be made. Never throws. */
 export async function createPortrait(character, styleId) {
   try {
-    const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
+    const style = styleOf(styleId);
     const member = memberById(character.id) || castMember(character.name);
+    const label = `Portrait of ${character.name}`;
+    // Their own picture decides how they look, so the written description (the story may have invented it) is not sent.
+    if (isLocked(member)) {
+      const parts = [picturePart(member.photo), { text: castPhotoPrompt(character.name, style, member.changes, IMAGE_SAFETY_GUARD) }];
+      return await keptShape(await requestPortrait(parts, unshaped(), label));
+    }
     const parts = member?.photo
-      ? [{ inlineData: parseDataUrl(member.photo) }, { text: picturePrompt(character, style.prompt, member.keepLikeness !== false) }]
-      : [{ text: portraitPrompt(character, style.prompt) }];
-    const res = await requestPage(parts, pageConfigs(false), `Portrait of ${character.name}`);
-    const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
-    if (!image) throw new Error('No image returned');
-    const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
-    const portrait = await fitToPage(raw, { longSide: STANDARD_SIDE, quality: 0.8 });
-    // fitToPage hands back its input when the picture cannot be read; such a picture must not reach a page request.
-    if (portrait === raw) throw new Error('The picture could not be read');
-    return portrait;
+      ? [picturePart(member.photo), { text: picturePrompt(character, style, member.changes) }]
+      : [{ text: portraitPrompt(character, style, member?.changes) }];
+    const raw = await requestPortrait(parts, pageConfigs(false), label);
+    return await readable(raw, (url) => fitToPage(url, { longSide: STANDARD_SIDE, quality: 0.8 }));
   } catch (e) {
     addLog('warn', 'Comic', `The portrait of ${character.name} could not be made (${e.message}). Their description is used instead.`);
+    return null;
+  }
+}
+
+/** The current portrait with one change made to it, or null if that failed. Never throws. `request` is already cleaned. */
+export async function editPortrait(character, styleId, request) {
+  try {
+    const member = memberById(character.id);
+    const locked = isLocked(member);
+    const parts = [
+      picturePart(member.portrait),
+      ...(locked ? [picturePart(member.photo)] : []),
+      { text: castEditPrompt(character.name, styleOf(styleId), request, member.changes, locked, IMAGE_SAFETY_GUARD) },
+    ];
+    return await keptShape(await requestPortrait(parts, unshaped(), `Change to ${character.name}`));
+  } catch (e) {
+    addLog('warn', 'Comic', `The portrait of ${character.name} could not be changed (${e.message}). It is kept as it was.`);
     return null;
   }
 }
@@ -942,11 +1014,17 @@ export const portraitLabel = (character) =>
 export function castRule(present, drawn) {
   if (!present.length) return '';
   const lines = present.map((c) => {
-    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const member = memberById(c.id) || castMember(c.name);
+    const locked = isLocked(member);
+    const who = `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).`;
     const ref = drawn.has(c.name)
       ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
-    return `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).${look}${ref}`;
+    // A real picture outranks any written description of them.
+    if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
+    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
+    return `${who}${look}${asked}${ref}`;
   });
   return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
 }
@@ -966,9 +1044,14 @@ export const memberById = (id) => state.cast.find((c) => c.id === id);
 
 export const savedPortrait = (name) => castMember(name)?.portrait || null;
 
-/** What a portrait is drawn from. The name is not part of it. */
+/** True when the character's own picture decides how they look. */
+export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
+
+const MAX_UNDO = 5;
+
+/** What a portrait is drawn from. The name is not part of it, nor a description that a real picture outranks. */
 const lookOf = (c) => JSON.stringify([
-  (c.description || '').trim(),
+  isLocked(c) ? '' : (c.description || '').trim(),
   c.photo ? `${c.photo.length}:${c.photo.slice(-64)}` : null,
   c.photo ? c.keepLikeness !== false : null,
   state.styleId,
@@ -988,9 +1071,26 @@ export function updateMember(id, changes) {
     if (c.id !== id) return c;
     // A portrait with no record of its look was drawn from what is there before this change.
     const next = { ...c, ...(c.portrait && !c.portraitLook ? { portraitLook: lookOf(c) } : {}), ...changes };
-    if (changes.portrait) next.portraitLook = lookOf(next);
+    // Typed changes and Undo belong to one picture and one drawing.
+    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: [] });
+    if (changes.portrait) Object.assign(next, { portraitLook: lookOf(next), history: [] });
     return next;
   });
+}
+
+/** Replaces the portrait with an edited one, remembering what was asked and what was there before. */
+export function applyPortraitEdit(id, portrait, request) {
+  state.cast = state.cast.map((c) => {
+    if (c.id !== id) return c;
+    const before = { portrait: c.portrait, changes: c.changes || [], portraitLook: c.portraitLook || lookOf(c) };
+    return { ...c, portrait, changes: [...before.changes, request], history: [...(c.history || []), before].slice(-MAX_UNDO), portraitLook: before.portraitLook };
+  });
+}
+
+export function undoPortraitEdit(id) {
+  state.cast = state.cast.map((c) => (c.id === id && c.history?.length
+    ? { ...c, ...c.history[c.history.length - 1], history: c.history.slice(0, -1) }
+    : c));
 }
 
 export function removeMember(id) {
@@ -1048,7 +1148,10 @@ const entry = (id) => {
   const member = memberById(id);
   const from = member || rowById(id);
   if (!from) return null;
-  return { photo: null, portrait: null, keepLikeness: true, ...from, inCast: Boolean(member), outdated: isOutdated(member) };
+  return {
+    photo: null, portrait: null, keepLikeness: true, changes: [], history: [],
+    ...from, inCast: Boolean(member), outdated: isOutdated(member), locked: isLocked(member),
+  };
 };
 
 export const getCharacter = entry;
@@ -1158,6 +1261,29 @@ export async function drawPortrait(id) {
     hideLoaderOverlay();
   }
 }
+
+/** Makes the typed change to the portrait. Resolves false if it was not made; the portrait is then as before. */
+export async function changePortrait(id, text) {
+  syncDraftFromInputs();
+  const character = entry(id);
+  const typed = String(text || '').trim();
+  if (!typed || !character?.name || !character.portrait || character.outdated) return false;
+  showLoaderOverlay(`Changing ${character.name}`);
+  try {
+    const [subject] = castList([character]);
+    const request = cleanPromptForSafety(typed, 'Character change').cleaned;
+    const portrait = await editPortrait(subject, state.styleId, request);
+    // The character may have been removed, or the project closed, while waiting.
+    if (!portrait || memberById(id)?.portrait !== character.portrait) return false;
+    applyPortraitEdit(id, portrait, request);
+    return true;
+  } finally {
+    hideLoaderOverlay();
+  }
+}
+
+/** Goes back to the portrait from before the last change. Costs nothing. */
+export const undoChange = (id) => undoPortraitEdit(id);
 ```
 
 ### Cover art request

@@ -4,9 +4,10 @@ import { ART_STYLES } from './config.js';
 import { addLog } from './console.js';
 import { roleOf } from './gates.js';
 import { parseDataUrl } from './hero.js';
-import { castPageRule } from './likeness.js';
+import { castEditPrompt, castPageRule, castPhotoPrompt } from './likeness.js';
 import { fitToPage, STANDARD_SIDE } from './pageFormat.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
+import { compressDataUrl } from './storage.js';
 
 // Keeps supporting characters looking the same: who is on which page, their reference portraits,
 // and what each page request says about them. Portraits are kept in the project's cast.
@@ -71,36 +72,77 @@ export function portraitCast(pages, cast, heroName) {
   return cast.filter((c) => named.has(c)).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]).slice(0, MAX_PORTRAITS);
 }
 
-export const portraitPrompt = (character, style) =>
-  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+// What the user typed in “Describe changes” earlier, so that drawing them again keeps it.
+const askedFor = (changes) => (changes?.length
+  ? ` The user then changed: ${changes.map((text) => `"${text}"`).join('; ')}. These changes override the look and the picture.`
+  : '');
 
-/** For a character with an uploaded picture, which is sent with the request. */
-export const picturePrompt = (character, style, keepLikeness) => {
+export const portraitPrompt = (character, style, changes) =>
+  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}.${askedFor(changes)} Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+
+/** For a picture used only as a reference (Keep real likeness off), which is sent with the request. */
+export const picturePrompt = (character, style, changes) => {
   const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
-  const subject = keepLikeness
-    ? `Redraw exactly this subject as a comic character, instantly recognisable to someone who knows them: the same face, head shape, eyes, nose, mouth and ears; the same body shape, build and proportions; the same hair or fur, colours, markings, scars, glasses and other distinguishing features. Do NOT stylise, beautify, reshape or idealise any feature, and add none that is not there. An animal or pet stays an animal of the same species and breed with the same coat pattern; never make it human, and give it no clothes it is not wearing. The art style applies only to linework, shading and colour, never to anatomy or features.`
-    : `Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.`;
-  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. ${subject}${notes} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.${notes}${askedFor(changes)} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 };
+
+const styleOf = (styleId) => (ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0]).prompt;
+const picturePart = (url) => ({ inlineData: parseDataUrl(url) });
+// No imageConfig, as for the hero: a fixed shape would have the model reframe, and so redraw, the subject.
+const unshaped = () => pageConfigs(false).slice(-1);
+
+// Sends one portrait request and returns the picture as it came.
+async function requestPortrait(parts, configs, label) {
+  const res = await requestPage(parts, configs, label);
+  const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
+  if (!image) throw new Error('No image returned');
+  return `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
+}
+
+// A picture that cannot be read comes back unchanged; it must not reach a page request.
+async function readable(raw, work) {
+  const portrait = await work(raw);
+  if (portrait === raw) throw new Error('The picture could not be read');
+  return portrait;
+}
+
+const keptShape = (raw) => readable(raw, (url) => compressDataUrl(url, STANDARD_SIDE, 0.8));
 
 /** Resolves to an image data URL, or null if it could not be made. Never throws. */
 export async function createPortrait(character, styleId) {
   try {
-    const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
+    const style = styleOf(styleId);
     const member = memberById(character.id) || castMember(character.name);
+    const label = `Portrait of ${character.name}`;
+    // Their own picture decides how they look, so the written description (the story may have invented it) is not sent.
+    if (isLocked(member)) {
+      const parts = [picturePart(member.photo), { text: castPhotoPrompt(character.name, style, member.changes, IMAGE_SAFETY_GUARD) }];
+      return await keptShape(await requestPortrait(parts, unshaped(), label));
+    }
     const parts = member?.photo
-      ? [{ inlineData: parseDataUrl(member.photo) }, { text: picturePrompt(character, style.prompt, member.keepLikeness !== false) }]
-      : [{ text: portraitPrompt(character, style.prompt) }];
-    const res = await requestPage(parts, pageConfigs(false), `Portrait of ${character.name}`);
-    const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
-    if (!image) throw new Error('No image returned');
-    const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
-    const portrait = await fitToPage(raw, { longSide: STANDARD_SIDE, quality: 0.8 });
-    // fitToPage hands back its input when the picture cannot be read; such a picture must not reach a page request.
-    if (portrait === raw) throw new Error('The picture could not be read');
-    return portrait;
+      ? [picturePart(member.photo), { text: picturePrompt(character, style, member.changes) }]
+      : [{ text: portraitPrompt(character, style, member?.changes) }];
+    const raw = await requestPortrait(parts, pageConfigs(false), label);
+    return await readable(raw, (url) => fitToPage(url, { longSide: STANDARD_SIDE, quality: 0.8 }));
   } catch (e) {
     addLog('warn', 'Comic', `The portrait of ${character.name} could not be made (${e.message}). Their description is used instead.`);
+    return null;
+  }
+}
+
+/** The current portrait with one change made to it, or null if that failed. Never throws. `request` is already cleaned. */
+export async function editPortrait(character, styleId, request) {
+  try {
+    const member = memberById(character.id);
+    const locked = isLocked(member);
+    const parts = [
+      picturePart(member.portrait),
+      ...(locked ? [picturePart(member.photo)] : []),
+      { text: castEditPrompt(character.name, styleOf(styleId), request, member.changes, locked, IMAGE_SAFETY_GUARD) },
+    ];
+    return await keptShape(await requestPortrait(parts, unshaped(), `Change to ${character.name}`));
+  } catch (e) {
+    addLog('warn', 'Comic', `The portrait of ${character.name} could not be changed (${e.message}). It is kept as it was.`);
     return null;
   }
 }

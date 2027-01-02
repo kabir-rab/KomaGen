@@ -10,7 +10,7 @@ What the app does today is in [SPEC.md](SPEC.md).
 
 ## App
 - **An optional fingerprint or Face ID lock** for saved projects and photos.
-- **Redraw out-of-date portraits automatically**, and send a character's photo with each page for a closer likeness.
+- **Redraw out-of-date portraits automatically.**
 - **Back up and restore a project** as a file, to move it between devices.
 - **Move screens to React state**, one at a time, starting with the hero steps.
 - **Combine several comics into one book**, to meet printers' minimum page counts.
