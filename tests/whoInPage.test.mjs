@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeHero, openApp, savedProjects, unlock, wait } from './helpers/app.mjs';
+import { PNG, makeHero, openApp, savedProjects, unlock, wait } from './helpers/app.mjs';
 
 const SUPPORTING = [
   { name: 'Biscuit', role: 'ally', description: 'a small brown dog' },
@@ -68,7 +68,7 @@ async function draw(app, button, versions) {
 
 const card = (page, n) => page.locator(`#scenePreviewList [data-scene-page="${n - 1}"]`);
 const chip = (page, n, name) => card(page, n).getByRole('button', { name, exact: true });
-const ticked = async (page, n) => (await card(page, n).locator('[data-who][aria-pressed="true"]').allTextContents()).map((t) => t.replace('✓ ', ''));
+const ticked = (page, n) => card(page, n).locator('[data-who][aria-pressed="true"] [data-name]').allTextContents();
 const statuses = (page) => page.locator('#scenePreviewList [data-page-status]').allTextContents();
 const sentOn = (page, n) => card(page, n).locator('[data-sent] li').allTextContents();
 
@@ -153,6 +153,85 @@ test('new words replace the scene writer list, ticks stay, and no picture is sai
         : route.fallback()));
     await draw(app, '#genComicBtn', 1);
     assert.deepEqual(await sentOn(page, 1), ['Hero drawing', 'Mika: description only']);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('every cast character is offered, and ticking one no scene mentions sends their pictures', async () => {
+  const app = await scenes();
+  const { page } = app;
+  try {
+    // Gus is in the Cast only: no storyline row, and no scene names him.
+    await page.evaluate((png) => {
+      window.state.cast = [...window.state.cast, { id: 'gus', name: 'Gus', role: 'other', description: 'a tall baker', photo: png, portrait: null, keepLikeness: true }];
+      window.renderScenePreview();
+    }, `data:image/png;base64,${PNG}`);
+    const everyone = ['Mika', 'Biscuit', '<b>Vex</b>', 'Gus'];
+    for (const n of [1, 2, 3]) assert.deepEqual((await card(page, n).locator('[data-who] [data-name]').allTextContents()).sort(), [...everyone].sort());
+    const groups = card(page, 1).getByRole('group', { name: 'Everyone else in your Cast' });
+    assert.equal(await groups.getByRole('button', { name: 'Gus', exact: true }).getAttribute('aria-pressed'), 'false');
+    const hero = card(page, 1).locator('[data-hero-chip]');
+    assert.deepEqual([await hero.getAttribute('aria-pressed'), await hero.isDisabled()], ['true', true]);
+    assert.equal(await chip(page, 1, 'Gus').locator('img').count(), 1);
+    assert.ok((await chip(page, 1, 'Gus').boundingBox()).height >= 44);
+
+    await chip(page, 3, 'Gus').click();
+    assert.deepEqual(await ticked(page, 3), ['Gus']);
+    const pages = await draw(app, '#genComicBtn', 1);
+    assert.ok(has(pages[2], 'Real picture of Gus'));
+    assert.ok((await sentOn(page, 3)).includes('Gus: photo'));
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a character added from a scene card appears on the cards, which stay current', async () => {
+  const app = await scenes();
+  const { page } = app;
+  try {
+    await card(page, 1).getByRole('button', { name: '+ New character' }).click();
+    await page.waitForSelector('#tab-cast:not(.hidden) input[type="text"]');
+    await page.locator('#tab-cast input[type="text"]').first().fill('Zed');
+    await page.click('[data-screen="create"]');
+    await page.waitForSelector('#story-step-3:not(.hidden)');
+    await chip(page, 2, 'Zed').waitFor();
+    assert.equal(await chip(page, 2, 'Zed').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.isDisabled('#genComicBtn'), false);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the cards follow a rename, a new picture and a removal, and keep what is being typed', async () => {
+  const app = await scenes({ locked: true });
+  const { page } = app;
+  try {
+    await page.click('[aria-label="Edit page 1"]');
+    const action = page.locator('#scenePreviewList [data-field="action"]');
+    await action.fill('Half typed');
+    await page.evaluate(() => {
+      const row = window.state.draftScript.characters.supporting[0];
+      window.state.cast = [...window.state.cast, { id: 'gus', name: 'Gus', role: 'other', description: '', photo: null, portrait: null }];
+      document.querySelector(`[data-cast-id="${row.id}"] [data-field="name"]`).value = 'Bix';
+      window.state.cast[0].name = 'Bix';
+      window.state.cast[0].photo = null;
+      return window.saveActive();
+    });
+    await chip(page, 2, 'Bix').waitFor();
+    await chip(page, 2, 'Gus').waitFor();
+    assert.equal(await chip(page, 2, 'Bix').locator('img').count(), 0);
+    assert.equal(await action.inputValue(), 'Half typed');
+    assert.ok(await action.evaluate((el) => el === document.activeElement));
+    await page.evaluate(() => {
+      window.state.cast = window.state.cast.filter((c) => c.id !== 'gus');
+      return window.saveActive();
+    });
+    await chip(page, 2, 'Gus').waitFor({ state: 'detached' });
+    assert.equal(await action.inputValue(), 'Half typed');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();

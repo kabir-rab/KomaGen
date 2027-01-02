@@ -102,8 +102,8 @@ test('roles are shown and kept; portraits go only to the pages that name the cha
     assert.match(textOf(pages[1]), /Old Bram \(ally\)\. Look: white beard, brown apron\./);
     assert.doesNotMatch(textOf(pages[1]), /Pip \(|Mika Sato/);
     assert.match(textOf(pages[2]), /Pip \(supporting character\)\. Look: tiny, red cap\./);
-    // The cover is left as it was.
-    assert.doesNotMatch(sent.at(-1), /Reference portrait/);
+    // The title page shows the villain.
+    assert.match(sent.at(-1), /Reference portrait of Lord Vex/);
     const labels = await page.evaluate(() => window.labels);
     assert.deepEqual(labels, ['Drawing Lord Vex', 'Drawing Mika Sato', 'Drawing Old Bram', 'Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3', 'Title page']);
     assert.equal(await page.textContent('#loaderCount').catch(() => ''), '');

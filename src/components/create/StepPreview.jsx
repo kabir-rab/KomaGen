@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { setStoryStep } from '../../features/gates.js';
 import { switchTab } from '../../features/ui.js';
-import { cancelSceneEdit, editScene, renderChangedPages, renderComicPages, renderScenePreview, saveSceneEdit, toggleWho } from '../../features/comic.js';
+import { cancelSceneEdit, editScene, refreshSceneCharacters, renderChangedPages, renderComicPages, renderScenePreview, saveSceneEdit, startNewCharacter, toggleCoverWho, toggleWho } from '../../features/comic.js';
+import { redrawCover } from '../../features/coverRedraw.js';
+import { subscribeProjects } from '../../features/projects.js';
 import PrintToggle from './PrintToggle.jsx';
 
 export default function StepPreview() {
@@ -14,10 +16,32 @@ export default function StepPreview() {
     observer.observe(tab, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
   }, []);
+  // A project opened, or a character added, renamed, removed or re-pictured on the Cast screen.
+  useEffect(() => subscribeProjects(refreshSceneCharacters), []);
+  // The editor is the Cast screen's own, opened as its “Add character” button does.
+  const newCharacter = () => {
+    startNewCharacter();
+    switchTab('cast');
+    // Once the Cast screen has shut any editor it had open.
+    setTimeout(() => document.getElementById('castAddBtn')?.click(), 0);
+  };
+  const redrawTitle = async (button) => {
+    button.disabled = true;
+    try {
+      await redrawCover();
+    } finally {
+      renderScenePreview();
+    }
+  };
   const onSceneClick = (event) => {
     const edit = event.target.closest('[data-edit-scene]');
     const who = event.target.closest('[data-who]');
+    const coverWho = event.target.closest('[data-cover-who]');
+    const redraw = event.target.closest('[data-redraw-cover]');
     if (who) toggleWho(Number(who.dataset.whoPage), who.dataset.who);
+    else if (coverWho) toggleCoverWho(coverWho.dataset.coverWho);
+    else if (redraw) redrawTitle(redraw);
+    else if (event.target.closest('[data-new-character]')) newCharacter();
     else if (edit) editScene(Number(edit.dataset.editScene));
     else if (event.target.closest('[data-save-scene]')) saveSceneEdit();
     else if (event.target.closest('[data-cancel-scene]')) cancelSceneEdit();
