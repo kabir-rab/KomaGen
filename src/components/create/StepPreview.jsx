@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { setStoryStep } from '../../features/gates.js';
 import { switchTab } from '../../features/ui.js';
-import { cancelSceneEdit, editScene, renderChangedPages, renderComicPages, renderScenePreview, saveSceneEdit } from '../../features/comic.js';
+import { cancelSceneEdit, editScene, renderChangedPages, renderComicPages, renderScenePreview, saveSceneEdit, toggleWho } from '../../features/comic.js';
 import PrintToggle from './PrintToggle.jsx';
 
 export default function StepPreview() {
@@ -16,7 +16,9 @@ export default function StepPreview() {
   }, []);
   const onSceneClick = (event) => {
     const edit = event.target.closest('[data-edit-scene]');
-    if (edit) editScene(Number(edit.dataset.editScene));
+    const who = event.target.closest('[data-who]');
+    if (who) toggleWho(Number(who.dataset.whoPage), who.dataset.who);
+    else if (edit) editScene(Number(edit.dataset.editScene));
     else if (event.target.closest('[data-save-scene]')) saveSceneEdit();
     else if (event.target.closest('[data-cancel-scene]')) cancelSceneEdit();
   };

@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { callGemini } from './api.js';
 import { addLog } from './console.js';
 import { escapeHtml } from './security.js';
-import { linkRows, updateMember } from './castStore.js';
+import { castMember, isLocked, linkRows, memberById, updateMember } from './castStore.js';
 import { CHARACTER_ROLES, hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
@@ -60,11 +60,20 @@ function castBrief(members) {
   const given = members.map((c) => ({
     name: cleanPromptForSafety(c.name, 'Character name').cleaned,
     role: roleOf(c.role),
-    description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    // A locked character's picture decides their look, so what is written about them stays here.
+    description: isLocked(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
     ...(c.photo ? { hasPicture: true } : {}),
   }));
   return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
 Project characters: ${JSON.stringify(given)}`;
+}
+
+// The writer must not put into words a look that a picture decides: the words would contradict it in the drawing.
+function looksRule(members) {
+  const names = members.filter((m) => m && (m.photo || (m.portrait && !m.description)))
+    .map((m) => cleanPromptForSafety(m.name, 'Character name').cleaned);
+  const others = names.length ? `, or of these characters, whose look comes from a picture: ${names.join(', ')}` : '';
+  return `In the synopsis and in panel actions, do not describe the appearance (hair, face, build, clothes, colours) of the hero${others}.`;
 }
 
 // The model's characters with the project's cast in them. The cast's own name, role and description win.
@@ -139,7 +148,8 @@ Required JSON schema:
   "synopsis": "2-3 sentence summary of the storyline",
   "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
 }
-Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.${castBrief(members)}`;
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.
+${looksRule(members)}${castBrief(members)}`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
@@ -169,17 +179,24 @@ export async function createScenes() {
     const key = sceneKey();
     const clean = (value, label) => cleanPromptForSafety(value, label).cleaned;
     const { hero, supporting } = storyCharacters();
+    const members = supporting.map((c) => memberById(c.id) || castMember(c.name));
     const cast = {
       hero: { name: hero.name, description: clean(hero.description, 'Hero description') },
-      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), role: roleOf(c.role), description: clean(c.description, 'Character description') }))
+      supporting: supporting.map((c, i) => ({
+        name: clean(c.name, 'Character name'),
+        role: roleOf(c.role),
+        ...(isLocked(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
+      }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
 The title, synopsis and characters below are confirmed. Use exactly these character names, never rename them, and add no other named characters.
 In each panel's action, call every character who appears by name.
+In each panel's "characters", list the exact names of the supporting characters visible in it, including any the text calls something else, such as "the dog" or "she". Leave out the hero. Use [] when none is visible.
+${looksRule(members)}
 Required JSON schema:
 {
   "pages": [
-{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "..."}]}
+{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "...", "characters": ["..."]}]}
   ]
 }`;
     const story = { title: clean(draft.title, 'Comic title'), synopsis: clean(draft.synopsis, 'Storyline'), characters: cast };

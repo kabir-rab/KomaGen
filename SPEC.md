@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.44.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.45.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -96,7 +96,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
@@ -277,6 +277,31 @@ const PRIMARY = 'w-full py-3.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] text-w
 const SECONDARY = 'w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs disabled:opacity-45 disabled:cursor-not-allowed';
 const GENERATE_LABEL = 'Confirm & Generate Comic Pages';
 const images = (n) => (n ? `${n} image${n === 1 ? '' : 's'}` : 'no images');
+
+// The supporting characters a page can be ticked for.
+const namedRows = () => (state.draftScript?.characters?.supporting || []).filter((c) => c.name);
+
+function whoGroup(page, idx, rows) {
+  if (!rows.length) return '';
+  const here = new Set(charactersOnPage(page, rows, state.hero?.name || '').map((c) => c.id));
+  return `
+      <div role="group" aria-label="Who's in page ${escapeHtml(page.page_number)}" class="space-y-1">
+        <div class="text-[11px] font-semibold text-white">Who's in this page</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${rows.map((c) => {
+    const on = here.has(c.id);
+    return `<button type="button" data-who="${escapeHtml(c.id)}" data-who-page="${idx}" aria-pressed="${on}" class="min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs ${on ? 'bg-[#7C5CFC]/25 border-[#7C5CFC] text-white' : 'bg-white/5 border-white/10 text-zinc-400'}"><span aria-hidden="true">${on ? '✓ ' : ''}</span>${escapeHtml(c.name)}</button>`;
+  }).join('')}
+        </div>
+        <div class="text-[10px] text-zinc-500">Ticked characters have their pictures sent with this page.</div>
+      </div>`;
+}
+
+const sentList = (page, open) => (page.sent?.length ? `
+      <details data-sent ${open ? 'open' : ''} class="text-[11px] text-zinc-400">
+        <summary class="cursor-pointer py-2">What was sent</summary>
+        <ul class="list-disc pl-4">${page.sent.map((label) => `<li>${escapeHtml(label)}</li>`).join('')}</ul>
+      </details>` : '');
 
 // The buttons under the scenes: make the comic, or, once there is one, redraw what changed.
 function renderComicActions(plan) {
@@ -586,11 +611,20 @@ function castBrief(members) {
   const given = members.map((c) => ({
     name: cleanPromptForSafety(c.name, 'Character name').cleaned,
     role: roleOf(c.role),
-    description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    // A locked character's picture decides their look, so what is written about them stays here.
+    description: isLocked(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
     ...(c.photo ? { hasPicture: true } : {}),
   }));
   return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
 Project characters: ${JSON.stringify(given)}`;
+}
+
+// The writer must not put into words a look that a picture decides: the words would contradict it in the drawing.
+function looksRule(members) {
+  const names = members.filter((m) => m && (m.photo || (m.portrait && !m.description)))
+    .map((m) => cleanPromptForSafety(m.name, 'Character name').cleaned);
+  const others = names.length ? `, or of these characters, whose look comes from a picture: ${names.join(', ')}` : '';
+  return `In the synopsis and in panel actions, do not describe the appearance (hair, face, build, clothes, colours) of the hero${others}.`;
 }
 
 // The model's characters with the project's cast in them. The cast's own name, role and description win.
@@ -665,7 +699,8 @@ Required JSON schema:
   "synopsis": "2-3 sentence summary of the storyline",
   "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
 }
-Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.${castBrief(members)}`;
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.
+${looksRule(members)}${castBrief(members)}`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
@@ -695,17 +730,24 @@ export async function createScenes() {
     const key = sceneKey();
     const clean = (value, label) => cleanPromptForSafety(value, label).cleaned;
     const { hero, supporting } = storyCharacters();
+    const members = supporting.map((c) => memberById(c.id) || castMember(c.name));
     const cast = {
       hero: { name: hero.name, description: clean(hero.description, 'Hero description') },
-      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), role: roleOf(c.role), description: clean(c.description, 'Character description') }))
+      supporting: supporting.map((c, i) => ({
+        name: clean(c.name, 'Character name'),
+        role: roleOf(c.role),
+        ...(isLocked(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
+      }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
 The title, synopsis and characters below are confirmed. Use exactly these character names, never rename them, and add no other named characters.
 In each panel's action, call every character who appears by name.
+In each panel's "characters", list the exact names of the supporting characters visible in it, including any the text calls something else, such as "the dog" or "she". Leave out the hero. Use [] when none is visible.
+${looksRule(members)}
 Required JSON schema:
 {
   "pages": [
-{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "..."}]}
+{"page_number": 1, "layout": "...", "panels": [{"panel": 1, "camera": "Wide shot", "action": "...", "dialogue": "...", "characters": ["..."]}]}
   ]
 }`;
     const story = { title: clean(draft.title, 'Comic title'), synopsis: clean(draft.synopsis, 'Storyline'), characters: cast };
@@ -791,6 +833,8 @@ async function makeComic(plan) {
     const script = state.draftScript;
     const pages = [];
     const pageLayouts = [];
+    // What each page drawn now was sent, kept on its draft page once every page has come back.
+    const sentFor = new Map();
     const layoutIds = [];
     const usedLayouts = new Set();
     const keptArchs = plan && keptLayouts(plan);
@@ -841,15 +885,33 @@ async function makeComic(plan) {
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
       setLoaderProgress(done++, steps, plan ? `Redrawing page ${idx + 1} (${redraw.indexOf(idx) + 1} of ${redraw.length})` : `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
+      // Short names of the pictures that go with this request.
+      const sent = [];
+      if (state.hero?.image) sent.push('Hero drawing');
+      if (state.hero?.keepRealistic && state.hero.originalImage) sent.push('Hero photo');
       const present = charactersOnPage(p, cast, heroName);
+      let anyLocked = false;
       for (const { id, name } of present) {
-        if (portraits.has(name)) parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+        const before = sent.length;
+        if (portraits.has(name)) {
+          parts.push({ text: portraitLabel({ name }) }, { inlineData: parseDataUrl(portraits.get(name)) });
+          sent.push(`${name}: portrait`);
+        }
         // The same member that castRule writes the likeness rules for.
         const member = memberById(id) || castMember(name);
-        if (isLocked(member)) parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
+        if (isLocked(member)) {
+          anyLocked = true;
+          parts.push({ text: `Real picture of ${name} (likeness only, ignore its background):` }, { inlineData: parseDataUrl(member.photo) });
+          sent.push(`${name}: photo`);
+        }
+        if (sent.length === before) sent.push(`${name}: description only`);
       }
       const realistic = Boolean(state.hero?.keepRealistic);
-      if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
+      // Not with a real person or pet on the page: an earlier drawing of them would pull their likeness away.
+      if (prevImg && !anyLocked) {
+        parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
+        sent.push('Previous page');
+      }
       const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}${x.camera ? ` (${x.camera})` : ''}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
@@ -862,7 +924,9 @@ async function makeComic(plan) {
       // A print page is too big to send back as the continuity reference.
       prevImg = print ? await compressDataUrl(imgData, STANDARD_SIDE, 0.78) : imgData;
       pages.push(imgData);
+      sentFor.set(p, sent);
     }
+    for (const [page, sent] of sentFor) page.sent = sent;
 ```
 
 ### Supporting characters: portraits and page wording
@@ -909,6 +973,10 @@ const pattern = (alias) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(a
 
 /** The members of the cast whom the page's actions and dialogue name. The hero's name never counts for them. */
 export function charactersOnPage(page, cast, heroName = '') {
+  // Once the user has ticked who is in the page (page.who, a list of ids), that is the answer.
+  if (Array.isArray(page?.who)) return cast.filter((c) => page.who.includes(c.id));
+  // The scene writer lists who is in each panel, which catches "the dog" or "she".
+  const listed = new Set((page?.panels || []).flatMap((p) => [p.characters || []].flat()).map((n) => String(n).trim().toLowerCase()));
   let text = (page?.panels || []).map((p) => `${p.action || ''} ${p.dialogue || ''}`).join('\n');
   const names = [heroName, ...cast.map((c) => c.name)].map((name) => (name ? aliases(name) : []));
   const uses = new Map();
@@ -923,7 +991,7 @@ export function charactersOnPage(page, cast, heroName = '') {
   for (const { alias, who } of candidates) {
     text = text.replace(pattern(alias), () => { found.add(who); return '\n'; });
   }
-  return cast.filter((_, i) => found.has(i + 1));
+  return cast.filter((c, i) => found.has(i + 1) || listed.has(c.name.trim().toLowerCase()));
 }
 
 /** Who gets a portrait: those the scenes name, villains first, then allies, then others. */
