@@ -1,6 +1,7 @@
 import RealismToggle from './RealismToggle.jsx';
-import { runHeroGeneration, handleHeroDrop, handleHeroUpload, setHeroStep } from '../../features/avatar.js';
+import { runHeroGeneration, handleHeroDrop, handleHeroUpload, goToHeroStep } from '../../features/avatar.js';
 import { triggerHeroUpload, clearOriginalRef } from '../../features/hero.js';
+import { BackStep } from '../shared/StepBar.jsx';
 
 export default function StepInput() {
   return (
@@ -56,9 +57,14 @@ export default function StepInput() {
           </button>
         </div>
       </div>
-      <button type="button" onClick={(event) => { setHeroStep(2); }} className="pill-btn w-full py-2 text-xs text-zinc-400 hover:text-white">
-        {" ← Change Mode "}
-      </button>
+      <div id="heroKeptWrap" className="hidden space-y-2">
+        <p className="text-xs font-semibold text-emerald-300 text-center">Portrait kept</p>
+        <button type="button" id="heroKeepBtn" onClick={() => goToHeroStep(4)} className="pill-btn w-full py-2.5 min-h-[44px] bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold">
+          Keep this one → Customise
+        </button>
+        <p className="text-[11px] text-zinc-500 text-center">Nothing changes until you tap Generate. Undo brings the old portrait back.</p>
+      </div>
+      <BackStep step={3} onClick={() => goToHeroStep(2)} />
     </div>
   );
 }

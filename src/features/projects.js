@@ -120,7 +120,7 @@ const value = (id) => document.getElementById(id)?.value || '';
 function capture() {
   if (state.draftScript) syncDraftFromInputs();
   return {
-    hero: state.hero, nameInput: value('heroName'), descInput: value('heroDesc'),
+    hero: state.hero, heroHistory: state.heroHistory, nameInput: value('heroName'), descInput: value('heroDesc'),
     heroStep: state.heroStep, heroCreationMode: state.heroCreationMode, heroTraits: state.heroTraits,
     keepRealistic: state.keepRealistic,
     prompt: value('storyPrompt'), genreId: state.genreId, styleId: state.styleId,
@@ -196,13 +196,13 @@ async function clearWorking() {
 function show(data) {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
   state.hero = data.hero || null;
-  state.heroHistory = [];
+  state.heroHistory = data.heroHistory || [];
   state.heroHasGenerated = Boolean(data.hero?.image);
   state.heroCreationMode = data.heroCreationMode || 'photo';
   if (data.heroTraits) state.heroTraits = data.heroTraits;
   state.keepRealistic = data.keepRealistic !== false;
   set('heroName', data.nameInput || data.hero?.name);
-  set('heroDesc', data.descInput || data.hero?.description);
+  set('heroDesc', data.descInput ?? data.hero?.description);
   resetHeroPicks();
   setHeroStep(data.heroStep || (data.hero?.image ? 4 : 1));
   renderHero();

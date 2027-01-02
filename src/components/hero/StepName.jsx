@@ -1,10 +1,11 @@
 import { onHeroNameInput } from '../../features/safety.js';
-import { confirmHeroNameAndNext } from '../../features/avatar.js';
+import { confirmHeroNameAndNext, notifyHeroRender } from '../../features/avatar.js';
 
 // An empty field is neither safe nor unsafe, so it shows no status.
 const onNameInput = (value) => {
   onHeroNameInput();
   if (!value.trim()) document.getElementById('heroNameStatus').textContent = '';
+  notifyHeroRender();
 };
 
 export default function StepName() {

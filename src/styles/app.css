@@ -285,28 +285,6 @@ main:has(#tab-read:not(.hidden)) {
   opacity: 1;
   transform: translate(0, 0) scale(1);
 }
-.hero-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: rgba(255,255,255,0.18);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-.hero-dot.active {
-  width: 24px;
-  background: #7C5CFC;
-  box-shadow: 0 0 12px rgba(124,92,252,0.6);
-}
-.hero-dot.done {
-  background: rgba(124,92,252,0.55);
-}
-.hero-dot:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
 .swatch-btn {
   width: 28px;
   height: 28px;

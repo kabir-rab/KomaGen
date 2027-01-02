@@ -1,5 +1,6 @@
-import { downloadHeroCard, setHeroStep, resetHero } from '../../features/avatar.js';
+import { downloadHeroCard, goToHeroStep, resetHero } from '../../features/avatar.js';
 import { switchTab } from '../../features/ui.js';
+import { BackStep } from '../shared/StepBar.jsx';
 
 export default function StepFinalize() {
   return (
@@ -22,14 +23,10 @@ export default function StepFinalize() {
             Download / Save
           </span>
         </button>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={(event) => { setHeroStep(4); }} className="pill-btn py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold">
-            {" Tweak More "}
-          </button>
-          <button type="button" onClick={(event) => { switchTab('create'); }} className="pill-btn py-2.5 bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold">
-            {" Start Story → "}
-          </button>
-        </div>
+        <button type="button" onClick={(event) => { switchTab('create'); }} className="pill-btn w-full py-2.5 bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold">
+          {" Start Story → "}
+        </button>
+        <BackStep step={5} onClick={() => goToHeroStep(4)} />
         <button type="button" onClick={(event) => { resetHero(); }} className="pill-btn w-full py-2 text-xs text-zinc-400 hover:text-rose-300">
           {" Start Over "}
         </button>

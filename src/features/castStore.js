@@ -15,7 +15,7 @@ export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
 /** True when their look comes from an uploaded picture: what is written about them is then kept, but never sent. */
 export const looksFromPicture = (c) => Boolean(c?.photo);
 
-const MAX_UNDO = 5;
+export const MAX_UNDO = 5;
 
 /** What a portrait is drawn from. The name is not part of it, nor a description that a real picture outranks. */
 const lookOf = (c) => JSON.stringify([
@@ -34,14 +34,20 @@ export function addMember(fields) {
   return member;
 }
 
+const remember = (history, before) => [...(history || []), before].slice(-MAX_UNDO);
+
 export function updateMember(id, changes) {
   state.cast = state.cast.map((c) => {
     if (c.id !== id) return c;
     // A portrait with no record of its look was drawn from what is there before this change.
     const next = { ...c, ...(c.portrait && !c.portraitLook ? { portraitLook: lookOf(c) } : {}), ...changes };
     // Typed changes and Undo belong to one picture and one drawing.
-    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: [] });
-    if (changes.portrait) Object.assign(next, { portraitLook: lookOf(next), history: [] });
+    // Earlier drawings can still be gone back to, but without what was asked against another picture.
+    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: (c.history || []).map((h) => ({ ...h, changes: [] })) });
+    if (changes.portrait) {
+      if (c.portrait) next.history = remember(next.history, { portrait: c.portrait, changes: next.changes || [], portraitLook: c.portraitLook || lookOf(c) });
+      next.portraitLook = lookOf(next);
+    }
     return next;
   });
 }
@@ -51,7 +57,7 @@ export function applyPortraitEdit(id, portrait, request) {
   state.cast = state.cast.map((c) => {
     if (c.id !== id) return c;
     const before = { portrait: c.portrait, changes: c.changes || [], portraitLook: c.portraitLook || lookOf(c) };
-    return { ...c, portrait, changes: [...before.changes, request], history: [...(c.history || []), before].slice(-MAX_UNDO), portraitLook: before.portraitLook };
+    return { ...c, portrait, changes: [...before.changes, request], history: remember(c.history, before), portraitLook: before.portraitLook };
   });
 }
 

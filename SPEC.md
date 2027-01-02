@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.48.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.49.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -40,6 +40,9 @@ After the loading screen, if the app is not installed and can be, an arrow point
 
 ### Projects
 The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". An open project shows its home: 1 Hero, 2 Supporting cast, 3 Story, 4 Comic (versions, **Read**), and the original photo, which can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
+
+### Step bar (hero and cast)
+Both editors head with **Name · Mode · Create · Customise**; every step the data allows is tappable, and later steps have **Back to …**. Going back changes nothing until **Generate**. With a drawing, step 3 shows **Keep this one → Customise** and **Generate again (1 image)**. **Undo** also restores the drawing replaced by a redraw (the last five, saved with the project) and never restores a removed photo. The hero's Finalize step sits under Customise.
 
 ### Supporting cast (optional)
 List, and a four-step editor that mirrors the hero's: (1) name, role and **Person** or **Pet**; (2) **Text to Character** or **Upload Image**; (3) a description box, or a picture (same warning as the hero; 1024 px) with **Keep realistic features** (on by default), then **Generate** (one image); (4) the hero's quick changes (pets get fur colour and outfit or accessory only), a typed tweak, **Apply Changes**, free **Undo**, redraw, delete. A character with a picture has no description box, on this screen or the storyline, and the written description is never sent, whatever the toggle. With the toggle on, send the picture with the hero's strength of likeness rules, worded for people and animals, without a requested aspect ratio. A change edits the current portrait: send the portrait, then the picture when the toggle is on, asking for only that change, worded as for the hero. Changes are remembered, apply to redraws and pages, outrank the picture, and can be undone (the last five). A new or removed picture clears them. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
@@ -560,7 +563,7 @@ export async function generateHero(mode) {
   const btn = isPhoto ? document.getElementById('convertPhotoBtn')
     : isEdit ? document.getElementById('applyEditBtn')
     : document.getElementById('genHeroBtn');
-  const origText = btn.textContent;
+  const label = [...btn.childNodes];
   btn.textContent = isPhoto ? 'Converting...' : isEdit ? 'Applying...' : 'Generating...';
   btn.disabled = true;
   showLoaderOverlay(isPhoto ? 'Converting Photo to Hero' : isEdit ? 'Customizing Hero' : 'Generating Your Hero');
@@ -606,7 +609,10 @@ export async function generateHero(mode) {
     // A new conversion or text hero starts with no changes; an edit adds to what is already there.
     const changes = isEdit ? mergeChanges(state.hero?.changes, now) : null;
     // The drawn placeholder shown while picking presets is not part of the version to restore.
-    if (state.hero?.image) state.heroHistory.push({ ...state.hero, isSvgPreview: false });
+    if (state.hero?.image) {
+      const { originalImage, ...drawing } = state.hero;
+      state.heroHistory = [...state.heroHistory, { ...drawing, isSvgPreview: false }].slice(-MAX_UNDO);
+    }
     state.hero = {
       name,
       description: isEdit ? `${desc}; edited: ${editText}` : desc,
@@ -628,7 +634,7 @@ export async function generateHero(mode) {
     return false;
   } finally {
     hideLoaderOverlay();
-    btn.textContent = origText;
+    btn.replaceChildren(...label);
     btn.disabled = false;
   }
 }
@@ -1314,7 +1320,7 @@ export const isLocked = (c) => Boolean(c?.photo && c.keepLikeness !== false);
 /** True when their look comes from an uploaded picture: what is written about them is then kept, but never sent. */
 export const looksFromPicture = (c) => Boolean(c?.photo);
 
-const MAX_UNDO = 5;
+export const MAX_UNDO = 5;
 
 /** What a portrait is drawn from. The name is not part of it, nor a description that a real picture outranks. */
 const lookOf = (c) => JSON.stringify([
@@ -1333,14 +1339,20 @@ export function addMember(fields) {
   return member;
 }
 
+const remember = (history, before) => [...(history || []), before].slice(-MAX_UNDO);
+
 export function updateMember(id, changes) {
   state.cast = state.cast.map((c) => {
     if (c.id !== id) return c;
     // A portrait with no record of its look was drawn from what is there before this change.
     const next = { ...c, ...(c.portrait && !c.portraitLook ? { portraitLook: lookOf(c) } : {}), ...changes };
     // Typed changes and Undo belong to one picture and one drawing.
-    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: [] });
-    if (changes.portrait) Object.assign(next, { portraitLook: lookOf(next), history: [] });
+    // Earlier drawings can still be gone back to, but without what was asked against another picture.
+    if ('photo' in changes && changes.photo !== c.photo) Object.assign(next, { changes: [], history: (c.history || []).map((h) => ({ ...h, changes: [] })) });
+    if (changes.portrait) {
+      if (c.portrait) next.history = remember(next.history, { portrait: c.portrait, changes: next.changes || [], portraitLook: c.portraitLook || lookOf(c) });
+      next.portraitLook = lookOf(next);
+    }
     return next;
   });
 }
@@ -1350,7 +1362,7 @@ export function applyPortraitEdit(id, portrait, request) {
   state.cast = state.cast.map((c) => {
     if (c.id !== id) return c;
     const before = { portrait: c.portrait, changes: c.changes || [], portraitLook: c.portraitLook || lookOf(c) };
-    return { ...c, portrait, changes: [...before.changes, request], history: [...(c.history || []), before].slice(-MAX_UNDO), portraitLook: before.portraitLook };
+    return { ...c, portrait, changes: [...before.changes, request], history: remember(c.history, before), portraitLook: before.portraitLook };
   });
 }
 

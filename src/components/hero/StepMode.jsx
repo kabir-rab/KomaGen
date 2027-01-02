@@ -1,4 +1,5 @@
-import { chooseHeroMode, setHeroStep } from '../../features/avatar.js';
+import { chooseHeroMode, goToHeroStep } from '../../features/avatar.js';
+import { BackStep } from '../shared/StepBar.jsx';
 
 export default function StepMode() {
   return (
@@ -25,9 +26,7 @@ export default function StepMode() {
           </span>
         </button>
       </div>
-      <button type="button" onClick={(event) => { setHeroStep(1); }} className="pill-btn w-full py-2 text-xs text-zinc-400 hover:text-white">
-        {" ← Back "}
-      </button>
+      <BackStep step={2} onClick={() => goToHeroStep(1)} />
     </div>
   );
 }

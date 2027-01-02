@@ -3,13 +3,13 @@ import { refreshIcons } from '../../features/gates.js';
 import LookControls from '../shared/LookControls.jsx';
 import BackToStory from '../shared/BackToStory.jsx';
 import { ROLES } from './CharacterList.jsx';
+import StepBar, { BackStep } from '../shared/StepBar.jsx';
 
 // One supporting character, in the same steps as the hero: name, creation mode, picture or text, changes.
 
 const field = 'w-full mt-1 min-h-[44px] bg-black/40 border border-white/15 rounded-2xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#7C5CFC]';
 const primary = 'pill-btn w-full py-3.5 bg-[#7C5CFC] hover:bg-[#6B48F5] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-lg shadow-[#7C5CFC]/25 flex items-center justify-center gap-2';
 const secondary = 'pill-btn w-full py-2.5 min-h-[44px] bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold';
-const back = 'pill-btn w-full py-2 min-h-[44px] text-xs text-zinc-400 hover:text-white';
 const choice = (on) => `min-h-[44px] rounded-lg font-medium transition ${on ? 'bg-[#7C5CFC] text-white' : 'text-zinc-400 hover:text-white'}`;
 const modeButton = (on) => `pill-btn w-full py-3.5 px-5 text-white text-sm font-semibold flex items-center justify-center gap-2 ${on ? 'bg-[#7C5CFC] hover:bg-[#6B48F5] shadow-lg shadow-[#7C5CFC]/20' : 'bg-white/10 hover:bg-white/15 border border-white/15'}`;
 
@@ -43,6 +43,13 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
   const showPhoto = upload && photo && step >= 3;
   const stageMode = showPhoto ? (portrait ? 'mode-focused' : 'mode-dual') : '';
 
+  const steps = [
+    { open: true, done: Boolean(name) },
+    { open: reachable(2), done: Boolean(name && (portrait || photo || editing.mode || form.description.trim())) },
+    { open: reachable(3), done: reachable(4) },
+    { open: reachable(4), done: reachable(4) },
+  ];
+
   useEffect(refreshIcons);
 
   const drawButton = (label) => (
@@ -52,6 +59,14 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
     </button>
   );
   const alert = note && <p role="alert" className="text-[11px] text-rose-300 text-center">{note}</p>;
+  const generateLabel = portrait ? 'Generate again (1 image)' : 'Generate (1 image)';
+  const kept = portrait && (
+    <div id="castKeptWrap" className="space-y-2">
+      <p className="text-xs font-semibold text-emerald-300 text-center">Portrait kept</p>
+      <button type="button" id="castKeepBtn" disabled={!name} onClick={() => onStep(4)} className={secondary}>Keep this one → Customise</button>
+      <p className="text-[11px] text-zinc-500 text-center">Nothing changes until you tap Generate. Undo brings the old portrait back.</p>
+    </div>
+  );
   const styleNote = <p className="text-[11px] text-zinc-500 text-center">Drawn in your project’s art style: {styleName}.</p>;
 
   return (
@@ -61,7 +76,8 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
         : <button type="button" id="castBackBtn" onClick={onBack} className="min-h-[44px] pr-4 text-xs text-zinc-300">← All characters</button>}
 
       <div className="hero-card w-full max-w-md mx-auto p-6 space-y-5">
-        <span id="castFlowSubtitle" className="block text-[11px] font-medium text-zinc-400">Step {step} of 4 · {labels[step - 1]}</span>
+        <StepBar idPrefix="castDot" current={step} steps={steps} onStep={onStep} />
+        <span id="castFlowSubtitle" className="sr-only">Step {step} of 4 · {labels[step - 1]}</span>
 
         <div className="flex flex-col items-center gap-2.5 pt-1">
           <div className={`avatar-stage ${stageMode}`}>
@@ -123,7 +139,7 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
                 <span>Upload Image</span>
               </button>
             </div>
-            <button type="button" onClick={() => onStep(1)} className={back}>← Back</button>
+            <BackStep step={2} onClick={() => onStep(1)} />
           </div>
         )}
 
@@ -156,19 +172,20 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
                       <Icon name="trash-2" />
                     </button>
                   )}
-                  {drawButton('Generate (1 image)')}
+                  {drawButton(generateLabel)}
                 </div>
               </>
             ) : (
               <>
                 <Heading title="Describe Your Character">{pet ? 'Paint the breed, coat, colours and markings.' : 'Paint the vibe, hair, outfit, and gear.'}</Heading>
                 <textarea id="castDesc" rows={3} aria-label="How they look" value={form.description} onChange={(e) => onType('description', e.target.value)} placeholder={pet ? 'e.g. Small scruffy brown terrier, one floppy ear, red collar' : 'e.g. Silver bob-cut hair, glowing blue visor, dark techwear jacket'} className={`${field} resize-none`} />
-                {drawButton('Generate (1 image)')}
+                {drawButton(generateLabel)}
               </>
             )}
+            {kept}
             {styleNote}
             {alert}
-            <button type="button" id="castChangeModeBtn" onClick={() => onStep(2)} className={back}>← Change Mode</button>
+            <BackStep id="castChangeModeBtn" step={3} onClick={() => onStep(2)} />
           </div>
         )}
 
@@ -199,6 +216,7 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
               </button>
               {styleNote}
               <button type="button" id="castDoneBtn" onClick={onBack} className={secondary}>Done</button>
+              <BackStep step={4} onClick={() => onStep(3)} />
             </div>
           </div>
         )}
@@ -206,12 +224,6 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
         {character && (
           <button type="button" id="castDeleteBtn" onClick={onDelete} className="pill-btn w-full py-2 min-h-[44px] text-xs text-rose-300 hover:text-rose-200">Delete character</button>
         )}
-
-        <div className="flex items-center justify-center gap-2 pt-2">
-          {[1, 2, 3, 4].map((n) => (
-            <button key={n} type="button" id={`castDot${n}`} disabled={!reachable(n)} onClick={() => onStep(n)} aria-label={`Step ${n}`} className={`hero-dot${n === step ? ' active' : n < step ? ' done' : ''}`} />
-          ))}
-        </div>
       </div>
     </div>
   );
