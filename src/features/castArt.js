@@ -1,0 +1,105 @@
+import { pageConfigs, requestPage } from './comic.js';
+import { ART_STYLES } from './config.js';
+import { addLog } from './console.js';
+import { roleOf } from './gates.js';
+import { fitToPage, STANDARD_SIDE } from './pageFormat.js';
+import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
+
+// Keeps supporting characters looking the same: who is on which page, their reference portraits,
+// and what each page request says about them. Portraits are used for one comic and never saved.
+
+export const MAX_PORTRAITS = 3;
+const ROLE_ORDER = { villain: 0, ally: 1, other: 2 };
+const ARTICLES = /^(the|a|an)\s+/i;
+const TITLES = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|captain|capt|king|queen|prince|princess|uncle|aunt|auntie|grandma|grandpa|granny|sensei|master|officer|detective|general|sergeant|old|young|little|big)\.?\s+)+/i;
+
+/** The supporting characters as they are written into prompts. */
+export const castList = (supporting = []) => supporting.filter((c) => c.name).map((c) => ({
+  name: cleanPromptForSafety(c.name, 'Character name').cleaned,
+  role: roleOf(c.role),
+  description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+}));
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The ways a script may write a name: the whole of it, without "The" or a title, or the first name.
+function aliases(name) {
+  const full = name.trim();
+  const bare = full.replace(ARTICLES, '').replace(TITLES, '');
+  // "The Shadow King" is not called "Shadow".
+  const first = ARTICLES.test(full) ? '' : bare.split(/\s+/)[0];
+  return [...new Set([full, full.replace(ARTICLES, ''), bare, first].filter((a) => a.length > 1))];
+}
+
+// Capitals matter, so that a character called Will or Hope is not found in every "will" and "hope".
+function spellings(alias) {
+  const capitals = alias.replace(/(^|\s)(\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase());
+  return [...new Set([alias, capitals, alias.toUpperCase()])].map(escape).join('|');
+}
+
+// Japanese and Chinese are written without spaces, so there are no word edges to look for.
+const pattern = (alias) => (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u.test(alias)
+  ? new RegExp(spellings(alias), 'gu')
+  : new RegExp(`(?<![\\p{L}\\p{N}])(?:${spellings(alias)})(?![\\p{L}\\p{N}])`, 'gu'));
+
+/** The members of the cast whom the page's actions and dialogue name. The hero's name never counts for them. */
+export function charactersOnPage(page, cast, heroName = '') {
+  let text = (page?.panels || []).map((p) => `${p.action || ''} ${p.dialogue || ''}`).join('\n');
+  const names = [heroName, ...cast.map((c) => c.name)].map((name) => (name ? aliases(name) : []));
+  const uses = new Map();
+  for (const own of names) for (const alias of own) uses.set(alias.toLowerCase(), (uses.get(alias.toLowerCase()) || 0) + 1);
+  // A short form two people share says nothing about which of them is meant; a whole name always counts.
+  const candidates = names.flatMap((own, who) => own
+    .filter((alias, i) => i === 0 || uses.get(alias.toLowerCase()) === 1)
+    .map((alias) => ({ alias, who })));
+  // Longest first, so that "Dark Kai" is not also taken for "Kai".
+  candidates.sort((a, b) => b.alias.length - a.alias.length);
+  const found = new Set();
+  for (const { alias, who } of candidates) {
+    text = text.replace(pattern(alias), () => { found.add(who); return '\n'; });
+  }
+  return cast.filter((_, i) => found.has(i + 1));
+}
+
+/** Who gets a portrait: those the scenes name, villains first, then allies, then others. */
+export function portraitCast(pages, cast, heroName) {
+  const named = new Set(pages.flatMap((page) => charactersOnPage(page, cast, heroName)));
+  return cast.filter((c) => named.has(c)).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]).slice(0, MAX_PORTRAITS);
+}
+
+export const portraitPrompt = (character, style) =>
+  `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+
+/** Resolves to an image data URL, or null if it could not be made. Never throws. */
+export async function createPortrait(character, styleId) {
+  try {
+    const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
+    const res = await requestPage([{ text: portraitPrompt(character, style.prompt) }], pageConfigs(false), `Portrait of ${character.name}`);
+    const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
+    if (!image) throw new Error('No image returned');
+    const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
+    const portrait = await fitToPage(raw, { longSide: STANDARD_SIDE, quality: 0.8 });
+    // fitToPage hands back its input when the picture cannot be read; such a picture must not reach a page request.
+    if (portrait === raw) throw new Error('The picture could not be read');
+    return portrait;
+  } catch (e) {
+    addLog('warn', 'Comic', `The portrait of ${character.name} could not be made (${e.message}). Their description is used instead.`);
+    return null;
+  }
+}
+
+export const portraitLabel = (character) =>
+  `Reference portrait of ${character.name}, a supporting character who is NOT the hero:`;
+
+/** What a page request says about the supporting characters on it. `drawn` are those whose portrait is attached. */
+export function castRule(present, drawn) {
+  if (!present.length) return '';
+  const lines = present.map((c) => {
+    const look = c.description ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
+    const ref = drawn.has(c.name)
+      ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
+      : ' Keep face, hair, build, outfit and colours the same in every panel.';
+    return `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).${look}${ref}`;
+  });
+  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
+}

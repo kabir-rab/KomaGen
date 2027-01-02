@@ -1,3 +1,5 @@
+import { setRing } from './ring.js';
+
 export const FUN_LOADER_LINES = [
   { emoji: '⚡', msg: 'Charging anime aura & dramatic rim lighting...' },
   { emoji: '✒️', msg: 'Dipping the G-pen for crisp manga ink lines...' },
@@ -32,4 +34,11 @@ export function hideLoaderOverlay() {
   if (_loaderCycle) { clearInterval(_loaderCycle); _loaderCycle = null; }
   const overlay = document.getElementById('loaderOverlay');
   if (overlay) overlay.classList.add('hidden');
+}
+
+/** Shows how far a known amount of work has got, e.g. setLoaderProgress(2, 3, 'Page 2 of 3'). No arguments: unknown. */
+export function setLoaderProgress(done, total, label = '') {
+  setRing(document.querySelector('#loaderOverlay .kg-ring'), total ? done / total : null);
+  const count = document.getElementById('loaderCount');
+  if (count) count.textContent = label;
 }

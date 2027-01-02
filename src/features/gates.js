@@ -8,6 +8,14 @@ export function hasHeroBase() {
   return Boolean(state.hero?.image);
 }
 
+export const CHARACTER_ROLES = ['villain', 'ally', 'other'];
+
+/** Anything that is not a known role, including none at all, is "other". */
+export const roleOf = (value) => {
+  const role = String(value || '').trim().toLowerCase();
+  return CHARACTER_ROLES.includes(role) ? role : 'other';
+};
+
 /** Copies the step 2 fields into the draft. The fields are the truth, even when left empty. */
 export function syncDraftFromInputs() {
   const draft = state.draftScript;
@@ -20,6 +28,7 @@ export function syncDraftFromInputs() {
   if (list) {
     draft.characters.supporting = [...list.querySelectorAll('[data-character]')].map((row) => ({
       name: row.querySelector('[data-field="name"]').value.trim(),
+      role: roleOf(row.querySelector('[data-field="role"]')?.value),
       description: row.querySelector('[data-field="description"]').value.trim()
     }));
   }

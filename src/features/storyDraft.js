@@ -5,26 +5,31 @@ import { state } from './state.js';
 import { callGemini } from './api.js';
 import { addLog } from './console.js';
 import { escapeHtml } from './security.js';
-import { hasStoryDraft, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
+import { CHARACTER_ROLES, hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
-// A character may arrive as {name, description} or as a bare name.
+const ROLE_LABELS = { villain: 'Villain', ally: 'Ally', other: 'Other' };
+
+// A character may arrive as {name, role, description} or as a bare name.
 const character = (value) => (typeof value === 'string'
-  ? { name: value.trim(), description: '' }
-  : { name: text(value?.name), description: text(value?.description) });
+  ? { name: value.trim(), role: 'other', description: '' }
+  : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
 function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
   document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
     <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
       <div class="flex gap-2">
-        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} text-sm font-semibold" />
+        <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
+        <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
+          ${CHARACTER_ROLES.map((role) => `<option value="${role}"${role === roleOf(c.role) ? ' selected' : ''}>${ROLE_LABELS[role]}</option>`).join('')}
+        </select>
         <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
       </div>
-      <textarea data-field="description" rows="2" placeholder="Short description" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
+      <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
     </div>
   `).join('');
 }
@@ -32,7 +37,7 @@ function renderCharacters(list) {
 export function addCharacter() {
   if (!state.draftScript) return;
   syncDraftFromInputs();
-  state.draftScript.characters.supporting.push({ name: '', description: '' });
+  state.draftScript.characters.supporting.push({ name: '', role: 'other', description: '' });
   renderCharacters(state.draftScript.characters.supporting);
   updateComicGate();
 }
@@ -92,8 +97,9 @@ Required JSON schema:
 {
   "title": "Short Catchy Title",
   "synopsis": "2-3 sentence summary of the storyline",
-  "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "description": "Short description"}]}
-}`;
+  "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
+}
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
@@ -125,10 +131,11 @@ export async function createScenes() {
     const { hero, supporting } = storyCharacters();
     const cast = {
       hero: { name: hero.name, description: clean(hero.description, 'Hero description') },
-      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), description: clean(c.description, 'Character description') }))
+      supporting: supporting.map((c) => ({ name: clean(c.name, 'Character name'), role: roleOf(c.role), description: clean(c.description, 'Character description') }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}
 The title, synopsis and characters below are confirmed. Use exactly these character names, never rename them, and add no other named characters.
+In each panel's action, call every character who appears by name.
 Required JSON schema:
 {
   "pages": [
