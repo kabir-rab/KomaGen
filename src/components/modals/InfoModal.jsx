@@ -3,9 +3,9 @@ import { closeInfoModal } from '../../features/settings.js';
 
 const STEPS = [
   ['1-key', 'Add your key', 'Paste your Gemini API key and tap “Save and continue”.'],
-  ['2-name', 'Name your hero', 'Type a name, then tap “Next”.'],
+  ['2-name', 'Name your hero', 'Tap “New project”, type your hero’s name, then tap “Next”.'],
   ['3-mode', 'Create your hero', 'Describe them in words, or upload a picture you have permission to use.'],
-  ['4-story', 'Write a story', 'Open Create, type your idea, pick a style and page count, then follow the three tabs.'],
+  ['4-story', 'Write a story', 'In your project, open Story, type your idea, pick a style and page count, then follow the three tabs.'],
   ['5-library', 'Find your stories', 'Saved stories are in Library. Tap one to open it, or export a PDF.'],
   ['6-reader', 'Read and share', 'Swipe or use the arrows to turn pages. The download button exports your story.'],
 ];

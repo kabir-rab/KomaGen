@@ -8,7 +8,7 @@ import StepFinalize from './StepFinalize.jsx';
 
 export default function HeroTab() {
   return (
-    <section id="tab-hero" className="flex flex-col items-center justify-center py-2">
+    <section id="tab-hero" className="hidden flex flex-col items-center justify-center py-2">
       <div className="hero-card w-full max-w-md mx-auto p-6 space-y-5 relative overflow-hidden">
         <div className="flex items-center justify-between">
           <span id="heroFlowSubtitle" className="text-[11px] font-medium text-zinc-400">

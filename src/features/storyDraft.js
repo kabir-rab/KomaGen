@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { callGemini } from './api.js';
 import { addLog } from './console.js';
 import { escapeHtml } from './security.js';
+import { linkRows, updateMember } from './castStore.js';
 import { CHARACTER_ROLES, hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
@@ -18,10 +19,11 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
-function renderCharacters(list) {
+export function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
+  linkRows(list);
   document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
-    <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
+    <div data-character data-cast-id="${escapeHtml(c.id)}" class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
       <div class="flex gap-2">
         <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
         <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
@@ -48,6 +50,41 @@ export function removeCharacter(index) {
   state.draftScript.characters.supporting.splice(index, 1);
   renderCharacters(state.draftScript.characters.supporting);
   updateComicGate();
+}
+
+const key = (name) => name.trim().toLowerCase();
+
+// What the storyline request says about the characters the project already has.
+function castBrief(members) {
+  if (!members.length) return '';
+  const given = members.map((c) => ({
+    name: cleanPromptForSafety(c.name, 'Character name').cleaned,
+    role: roleOf(c.role),
+    description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    ...(c.photo ? { hasPicture: true } : {}),
+  }));
+  return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
+Project characters: ${JSON.stringify(given)}`;
+}
+
+// The model's characters with the project's cast in them. The cast's own name, role and description win.
+function withCast(supporting, members) {
+  const waiting = [...members];
+  const take = (name) => {
+    const at = waiting.findIndex((m) => key(m.name) === key(name) || key(cleanPromptForSafety(m.name, 'Character name').cleaned) === key(name));
+    return at < 0 ? null : waiting.splice(at, 1)[0];
+  };
+  const row = (m, drafted = '') => {
+    // A look is only made up for someone who has no picture to contradict.
+    const description = m.description || (m.photo || m.portrait ? '' : drafted);
+    if (description !== m.description) updateMember(m.id, { description });
+    return { id: m.id, name: m.name.trim(), role: roleOf(m.role), description };
+  };
+  const listed = supporting.map((c) => {
+    const member = take(c.name);
+    return member ? row(member, c.description) : c;
+  });
+  return [...listed, ...waiting.map((m) => row(m))];
 }
 
 // What both requests say about the comic being made.
@@ -90,6 +127,9 @@ export async function draftStoryline() {
     const nameCheck = sanitizeHeroName(state.hero?.name || 'Hero');
     if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
     const safePrompt = cleanPromptForSafety(prompt, 'Story plot').cleaned;
+    // Anything still being typed on the storyline screen reaches the cast first.
+    syncDraftFromInputs();
+    const members = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name));
 
     const sys = `Output STRICT JSON only. Plan the storyline of a ${state.pageCount}-page manga starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). ${brief()}
 Give only the title, synopsis and characters. Do not write pages, panels or scenes yet.
@@ -99,12 +139,12 @@ Required JSON schema:
   "synopsis": "2-3 sentence summary of the storyline",
   "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
 }
-Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.`;
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.${castBrief(members)}`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
-    const supporting = [parsed.characters?.supporting || []].flat().map(character)
-      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase());
+    const supporting = withCast([parsed.characters?.supporting || []].flat().map(character)
+      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members);
     document.getElementById('draftTitleInput').value = title;
     document.getElementById('draftSynopsisInput').value = synopsis;
     renderCharacters(supporting);

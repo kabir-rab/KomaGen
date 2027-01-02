@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { addLog } from './console.js';
 import { sanitizeHeroName, scanTextSafety } from './safety.js';
 import { renderScenePreview } from './comic.js';
+import { applyRowEdits } from './castStore.js';
 
 export function hasHeroBase() {
   return Boolean(state.hero?.image);
@@ -26,11 +27,14 @@ export function syncDraftFromInputs() {
   if (titleEl) draft.title = titleEl.value.trim();
   if (synEl) draft.synopsis = synEl.value.trim();
   if (list) {
+    const before = draft.characters.supporting;
     draft.characters.supporting = [...list.querySelectorAll('[data-character]')].map((row) => ({
+      ...(row.dataset.castId ? { id: row.dataset.castId } : {}),
       name: row.querySelector('[data-field="name"]').value.trim(),
       role: roleOf(row.querySelector('[data-field="role"]')?.value),
       description: row.querySelector('[data-field="description"]').value.trim()
     }));
+    applyRowEdits(before, draft.characters.supporting);
   }
 }
 
@@ -49,8 +53,12 @@ export function storyCharacters() {
 /** Everything the scenes are written from. Scenes made from a different value are stale. */
 export function sceneKey() {
   syncDraftFromInputs();
-  const { title, synopsis } = state.draftScript || {};
-  return JSON.stringify([title, synopsis, storyCharacters(), state.pageCount, state.genreId, state.styleId, state.isRTL]);
+  const { synopsis } = state.draftScript || {};
+  const { hero, supporting } = storyCharacters();
+  // The title is lettered by the app and a supporting character's looks only affect drawing, so neither
+  // means writing the scenes again. Rows' ids change nothing in the story.
+  const cast = { hero, supporting: supporting.map(({ name, role }) => ({ name, role })) };
+  return JSON.stringify([synopsis, cast, state.pageCount, state.genreId, state.styleId, state.isRTL]);
 }
 
 /** True only when there are scenes and nothing they were written from has changed. */

@@ -46,6 +46,9 @@ npm run build && node --test tests/updates.test.mjs   # one file
 | `splash.test.mjs` | Start screen during a download; never reloads over work |
 | `loaders.test.mjs` | Pencil ring on waiting screens, page counts |
 | `safety.test.mjs` | Word filter blocks real terms and leaves innocent words alone |
+| `projects.test.mjs` | Projects save, reopen, migrate the earlier hero and delete |
+| `castStudio.test.mjs` | Cast editor, picture upload and portraits |
+| `redraw.test.mjs` | Only changed pages are redrawn; versions |
 | `title.test.mjs` | Page title carries no version |
 
 ## Not covered

@@ -17,7 +17,7 @@ export function SafetyInfo() {
       <Section title="No images of children">Do not upload pictures of anyone under 18.</Section>
       <Section title="Protect privacy">Avoid photos showing addresses, ID documents, number plates, school uniforms or other identifying details.</Section>
       <Section title="Create responsibly">Don’t use the app to impersonate, mock or harm anyone, or to make explicit, violent or hateful content.</Section>
-      <Section title="Shared devices">Anyone using this browser may see your stories and use your saved key. Remove them when you finish.</Section>
+      <Section title="Shared devices">Anyone using this browser may see your projects, photos and comics, and use your saved key. Remove them when you finish.</Section>
     </>
   );
 }
@@ -27,9 +27,9 @@ export function DataInfo() {
     <>
       <Section title="How your picture is processed">It is resized in your browser. When you generate, it is sent over a secure connection to Google’s Gemini service with your instructions, and the results come back to your device. Story pages reuse your hero image in the same way, and your original picture too if “Keep realistic features” was on.</Section>
       <Section title="Stored on your device, encrypted">Your API key.</Section>
-      <Section title="Stored on your device, not encrypted">Your hero (including any uploaded picture), your stories and pages, and your model and reader preferences.</Section>
+      <Section title="Stored on your device, not encrypted">Your projects (each with its hero, cast, story and any uploaded photos), your comics in the Library, and your model and reader preferences. Nothing is synced: it stays in this browser.</Section>
       <Section title="What KomaGen collects">Nothing. The app has no server of its own.</Section>
-      <Section title="Removing your data">Your hero, photo and story draft clear automatically once a comic is saved. Delete stories in the Library, use Start Over to clear a hero early, or clear this site’s data in your browser to remove everything.</Section>
+      <Section title="Removing your data">A project keeps its hero, photos and story until you remove them, also after you make a comic. Tap a photo on the project page to delete it, delete a project from its ⋯ menu (its comics stay in the Library), delete comics in the Library, or clear this site’s data in your browser to remove everything. Comics made before projects stay in the Library, unchanged.</Section>
       <p>
         Google handles what you send under the{' '}
         <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="text-[#c4b5fd] underline">Gemini API terms</a>.

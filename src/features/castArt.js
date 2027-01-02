@@ -1,12 +1,14 @@
+import { castMember, memberById } from './castStore.js';
 import { pageConfigs, requestPage } from './comic.js';
 import { ART_STYLES } from './config.js';
 import { addLog } from './console.js';
 import { roleOf } from './gates.js';
+import { parseDataUrl } from './hero.js';
 import { fitToPage, STANDARD_SIDE } from './pageFormat.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
 
 // Keeps supporting characters looking the same: who is on which page, their reference portraits,
-// and what each page request says about them. Portraits are used for one comic and never saved.
+// and what each page request says about them. Portraits are kept in the project's cast.
 
 export const MAX_PORTRAITS = 3;
 const ROLE_ORDER = { villain: 0, ally: 1, other: 2 };
@@ -15,6 +17,7 @@ const TITLES = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|capt
 
 /** The supporting characters as they are written into prompts. */
 export const castList = (supporting = []) => supporting.filter((c) => c.name).map((c) => ({
+  id: c.id,
   name: cleanPromptForSafety(c.name, 'Character name').cleaned,
   role: roleOf(c.role),
   description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
@@ -70,11 +73,24 @@ export function portraitCast(pages, cast, heroName) {
 export const portraitPrompt = (character, style) =>
   `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 
+/** For a character with an uploaded picture, which is sent with the request. */
+export const picturePrompt = (character, style, keepLikeness) => {
+  const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
+  const subject = keepLikeness
+    ? `Redraw exactly this subject as a comic character, instantly recognisable to someone who knows them: the same face, head shape, eyes, nose, mouth and ears; the same body shape, build and proportions; the same hair or fur, colours, markings, scars, glasses and other distinguishing features. Do NOT stylise, beautify, reshape or idealise any feature, and add none that is not there. An animal or pet stays an animal of the same species and breed with the same coat pattern; never make it human, and give it no clothes it is not wearing. The art style applies only to linework, shading and colour, never to anatomy or features.`
+    : `Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. ${subject}${notes} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+};
+
 /** Resolves to an image data URL, or null if it could not be made. Never throws. */
 export async function createPortrait(character, styleId) {
   try {
     const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
-    const res = await requestPage([{ text: portraitPrompt(character, style.prompt) }], pageConfigs(false), `Portrait of ${character.name}`);
+    const member = memberById(character.id) || castMember(character.name);
+    const parts = member?.photo
+      ? [{ inlineData: parseDataUrl(member.photo) }, { text: picturePrompt(character, style.prompt, member.keepLikeness !== false) }]
+      : [{ text: portraitPrompt(character, style.prompt) }];
+    const res = await requestPage(parts, pageConfigs(false), `Portrait of ${character.name}`);
     const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
     if (!image) throw new Error('No image returned');
     const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;

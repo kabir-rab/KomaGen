@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.42.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.43.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -23,7 +23,7 @@ Dark only. Background `#0A0A0C`, cards `#141418`, borders white at 10%, accent `
 
 ### Always present
 - **Header:** icon and name "KomaGen" (no version), **Get app** (when it applies), **How it works** (i), **Settings** (cog) with a red count of unread errors.
-- **Bottom navigation:** Hero, Create, Library, Read.
+- **Bottom navigation:** Projects, Library, Reader. The Hero, Cast and Story screens sit inside a project, under a bar with the project name, a back button and the three screen buttons.
 - **Banners:** storage nearly full, content filtered, rate limited (60-second countdown), downloading new version (small ring), update ready. Each can be dismissed or acted on.
 
 ### Loading screen
@@ -37,6 +37,12 @@ Covers the app and makes it inert until Google accepts a key. Title "Add your Ge
 
 ### Install arrow
 After the loading screen, if the app is not installed and can be, an arrow points to the visible **Get app** button with "Install KomaGen" and **Skip**. It never blocks use, hides while a dialog or menu is open, and never returns after Skip, Get app or installing.
+
+### Projects
+The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". An open project shows its home: 1 Hero, 2 Supporting cast, 3 Story, 4 Comic (versions, **Read**), and the original photo, which can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
+
+### Supporting cast (optional)
+List and editor: name, role, look, describe only or upload a picture (same warning as the hero; 1024 px), **Keep real likeness** (on by default), **Draw portrait** or redraw (one image), full-size view, remove, delete. With likeness on, send the picture with instructions to keep face, body shape, hair and markings, for people and animals. The storyline request includes the cast with exact names and roles, adding any the model leaves out. Storyline rows share the cast member's id, so renaming keeps pictures. A changed look, picture, setting or art style marks a portrait out of date without redrawing it.
 
 ### Hero, five steps
 A preview stage sits above. A restart button asks, then clears the hero.
@@ -54,8 +60,8 @@ Labels read "Step N of 5 · …" with five dots. Steps above 1 need a valid name
 ### Create (Story Studio), three tabs
 A reset button asks, then clears the story.
 1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline & Scenes**.
-2. **Storyline:** editable title, summary and supporting characters: name, role (`villain`, `ally` or `other`; missing or unknown means `other`) and a look description (hair, face, build, clothing, colours), with add and remove. **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the title, summary, characters, hero, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated.
-3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue). A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
+2. **Storyline:** editable title, summary and supporting characters: name, role (`villain`, `ally` or `other`; missing or unknown means `other`) and a look description (hair, face, build, clothing, colours), with add and remove. **Re-draft**, then **Confirm & create scenes** (**View scenes** when nothing changed). Changing the summary, who the characters are or their roles, the hero, page count, genre, style or direction makes scenes stale (a new title or supporting character description does not): say so and block step 3 and generation until they are recreated.
+3. **Scenes:** each page with its layout name, grid, gutters and panels (camera, action, dialogue), each editable (**Edit**, **Save**, **Cancel**; word filter on save). After a comic exists, pages show "Drawn" or "Edited – needs redraw", with **Redraw N changed pages** and **Redraw the whole comic**. A **Print quality** switch (off by default, remembered) sits above **Confirm & Generate Comic Pages**, which is enabled only with a hero picture and a draft; otherwise say what is missing.
 
 ### Library
 Storage used against quota with a bar (warn at 82%), **Import a PDF comic**, then stories newest first: title, page count, LTR or RTL, **PDF**, delete (asks first). Tap to open. Empty state: "No saved stories yet."
@@ -90,10 +96,12 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. A failed portrait is logged and the page relies on the description. Portraits are not saved and the cover does not use them.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page request attaches only the portraits of characters whose name, or first name no one shares, appears in its actions or dialogue, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. A failed portrait is logged and the page relies on the description. Portraits are saved in the project and reused; the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
-**Fresh start.** After all pages render **and the story is saved**, open the reader and reset both the hero and story flows to blank. If a page or the save fails, keep everything.
+**After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
+
+**Versions and partial redraw.** Each version records fingerprints of the global settings (hero picture and likeness changes, art style, genre, direction, print quality) and of each page (panels, and the characters on it with look and portrait), plus its layouts. Changed pages only are redrawn into a new Library story that reuses the other pictures, the cover art and the layouts, sending the previous page for continuity. A change of title alone uses no requests. A changed global setting redraws everything.
 
 Images are resized in the browser and stored as WebP (JPEG where WebP cannot be written): uploaded photo 1024 px at 0.9, hero 1024 px at 0.8, pages 1280 px at 0.78, or 2528 px at 0.9 with **Print quality** (off by default; the previous-page reference stays at 1280 px).
 
@@ -126,13 +134,17 @@ Every new comic has a title page before page 1.
 
 | Where | Key | Holds |
 |---|---|---|
-| IndexedDB `komagen_db_v6` / `store` | `hero` | `{name, description, image, originalImage, sourceLabel, keepRealistic}`; `null` means cleared |
+| IndexedDB `komagen_db_v6` / `store` | `hero` (before Projects) | `{name, description, image, originalImage, sourceLabel, keepRealistic}`; `null` means cleared |
 | same | `stories` | `[{title, isRTL, pages[], pageLayouts[], cover?, imported?, watermarked?}]` |
 | IndexedDB `komagen_secure` / `secrets` | `apiKey` | `{key, iv, data}`: AES-GCM 256, key not extractable |
 | `localStorage` | `komagen_text_model`, `komagen_image_model` | Model choices |
 | `localStorage` | `komagen_keep_realistic_v2` (off only when `false`), `komagen_print_quality`, `komagen_reader_controls` | Preferences |
 | `localStorage` | `komagen_install_hint_done` | Install arrow dismissed |
+| IndexedDB `komagen_projects` / `projects` | project id | `{id, customName, createdAt, updatedAt, data, comics[]}`; `data` is the hero and story screens and `cast[]` of `{id, name, role, description, photo, portrait, portraitLook, keepLikeness}`. Pictures are Blobs. Autosaved about once a second and when the app is hidden |
+| `localStorage` | `komagen_projects_migrated` | The earlier hero has been copied |
 | `sessionStorage` | `komagen_update_reload` | Stops an update reload loop |
+
+Library stories may also carry `id`, `projectId` and `version`. On first run a hero in `komagen_db_v6`/`hero` is copied into a project. That record is never written again, except to remove a photo the user deletes or replaces, so that an earlier release can be restored without losing data.
 
 Older versions kept `komagen_api_key` and `komagen_hero` in `localStorage`: move them across once, then delete them. Never let an old copy bring back a cleared hero.
 
@@ -150,7 +162,8 @@ Build-time Content Security Policy: `default-src 'self'`; scripts `'self' 'unsaf
 ## 11. Acceptance checks
 
 - A rejected key keeps the app locked; an accepted one survives reload and is not readable in `localStorage`.
-- After a saved comic, both flows are blank, also after reload. After a failure, nothing is lost.
+- A project reopens with its hero and story after a reload; **New project** starts blank. After a failure, nothing is lost.
+- Redrawing one edited page sends one image request and keeps the earlier version.
 - A cleared hero or removed photo never returns.
 - An update never reloads over unfinished work, and applies when asked.
 - An exported PDF imports with its title and direction, without a second watermark.
@@ -228,6 +241,73 @@ export function pickDynamicPageLayout(pageObj, pageIndex, totalPages, genreId, u
   }
   usedIds.add(chosen.id);
   return chosen;
+}
+
+// The layouts of a partial redraw: a page that has been drawn keeps its own.
+function keptLayouts(plan) {
+  const used = new Set(plan.comic.layouts);
+  const pages = state.draftScript.pages;
+  return pages.map((p, i) => PAGE_LAYOUT_ARCHETYPES.find(a => a.id === plan.comic.layouts[i]) || pickDynamicPageLayout(p, i, pages.length, state.genreId, used));
+}
+
+// The page whose scene is open for editing. The page itself, so that recreated scenes drop the form.
+let editing = null;
+
+const FIELD = 'w-full mt-0.5 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#7C5CFC]';
+
+const editFields = (p) => `
+  <div data-panel class="p-2 rounded-lg bg-black/40 border border-white/5 space-y-1.5">
+    <div class="text-[11px] font-semibold text-white">Panel ${escapeHtml(p.panel)}</div>
+    <label class="block text-[10px] text-zinc-400">Camera<input data-field="camera" type="text" maxlength="60" value="${escapeHtml(p.camera || '')}" class="${FIELD}" /></label>
+    <label class="block text-[10px] text-zinc-400">Action<textarea data-field="action" rows="3" class="${FIELD} resize-y">${escapeHtml(p.action || '')}</textarea></label>
+    <label class="block text-[10px] text-zinc-400">Dialogue (leave empty for silence)<textarea data-field="dialogue" rows="2" class="${FIELD} resize-y">${escapeHtml(p.dialogue || '')}</textarea></label>
+  </div>`;
+
+const panelText = (p) => `
+  <div class="p-2 rounded-lg bg-black/40 border border-white/5 text-[11px] space-y-0.5">
+    <div class="text-zinc-300"><strong class="text-white">Panel ${escapeHtml(p.panel)}</strong> (${escapeHtml(p.camera || 'Shot')}): ${escapeHtml(p.action)}</div>
+    ${p.dialogue ? `<div class="text-[#d8b4fe] italic">"${escapeHtml(p.dialogue)}"</div>` : '<div class="text-zinc-500 italic">(silent)</div>'}
+  </div>`;
+
+const statusChip = (changed) => (changed
+  ? '<span data-page-status class="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-200">Edited – needs redraw</span>'
+  : '<span data-page-status class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">Drawn</span>');
+
+const PRIMARY = 'w-full py-3.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6B48F5] text-white font-semibold text-sm shadow-lg shadow-[#7C5CFC]/20 disabled:opacity-45 disabled:cursor-not-allowed';
+const SECONDARY = 'w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs disabled:opacity-45 disabled:cursor-not-allowed';
+const GENERATE_LABEL = 'Confirm & Generate Comic Pages';
+const images = (n) => (n ? `${n} image${n === 1 ? '' : 's'}` : 'no images');
+
+// The buttons under the scenes: make the comic, or, once there is one, redraw what changed.
+function renderComicActions(plan) {
+  const generate = document.getElementById('genComicBtn');
+  const redraw = document.getElementById('redrawBtn');
+  const note = document.getElementById('redrawNote');
+  if (!generate || !redraw || !note) return;
+  document.getElementById('comicActions').classList.toggle('hidden', Boolean(editing));
+  const partial = Boolean(plan && !plan.reasons.length && plan.dirty);
+  redraw.classList.toggle('hidden', !partial);
+  redraw.disabled = !(hasHeroBase() && hasStoryDraft());
+  generate.className = plan && (partial || !plan.dirty) ? SECONDARY : PRIMARY;
+  generate.textContent = plan ? `Redraw the whole comic · ${images(plan.fullImages)}` : GENERATE_LABEL;
+  note.classList.toggle('hidden', !plan);
+  if (!plan) return;
+  const n = plan.redraw.length;
+  redraw.textContent = n
+    ? `Redraw ${n} changed page${n === 1 ? '' : 's'} · ${images(plan.images)}`
+    : `Save ${plan.titleChanged ? 'with the new title' : 'the shorter comic'} · no images`;
+  const version = `version ${plan.comic.version}`;
+  note.textContent = plan.reasons.length
+    ? `Changed since ${version}: ${plan.reasons.join(', ')}. Every page needs redrawing. ${version.replace('v', 'V')} stays in your Library.`
+    : plan.dirty
+      ? `This makes a new version. Unchanged pages and the title page are reused, and ${version} stays in your Library.`
+      : `Nothing has changed since ${version}.`;
+}
+
+// Keeps what is typed in an open form when the list is drawn again.
+function typedValues() {
+  return [...document.querySelectorAll('#scenePreviewList [data-panel]')].map((row) =>
+    Object.fromEntries([...row.querySelectorAll('[data-field]')].map((el) => [el.dataset.field, el.value])));
 }
 ```
 
@@ -437,10 +517,11 @@ const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
 
-function renderCharacters(list) {
+export function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
+  linkRows(list);
   document.getElementById('draftCharacterList').innerHTML = list.map((c, i) => `
-    <div data-character class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
+    <div data-character data-cast-id="${escapeHtml(c.id)}" class="rounded-xl border border-white/10 bg-black/20 p-2 space-y-1.5">
       <div class="flex gap-2">
         <input data-field="name" type="text" maxlength="40" value="${escapeHtml(c.name)}" placeholder="Name" aria-label="Character ${i + 1} name" class="${field} min-w-0 text-sm font-semibold" />
         <select data-field="role" aria-label="Character ${i + 1} role" class="bg-black/40 border border-white/10 rounded-lg px-1.5 text-xs text-white shrink-0 focus:outline-none focus:border-[#7C5CFC]">
@@ -467,6 +548,41 @@ export function removeCharacter(index) {
   state.draftScript.characters.supporting.splice(index, 1);
   renderCharacters(state.draftScript.characters.supporting);
   updateComicGate();
+}
+
+const key = (name) => name.trim().toLowerCase();
+
+// What the storyline request says about the characters the project already has.
+function castBrief(members) {
+  if (!members.length) return '';
+  const given = members.map((c) => ({
+    name: cleanPromptForSafety(c.name, 'Character name').cleaned,
+    role: roleOf(c.role),
+    description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    ...(c.photo ? { hasPicture: true } : {}),
+  }));
+  return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
+Project characters: ${JSON.stringify(given)}`;
+}
+
+// The model's characters with the project's cast in them. The cast's own name, role and description win.
+function withCast(supporting, members) {
+  const waiting = [...members];
+  const take = (name) => {
+    const at = waiting.findIndex((m) => key(m.name) === key(name) || key(cleanPromptForSafety(m.name, 'Character name').cleaned) === key(name));
+    return at < 0 ? null : waiting.splice(at, 1)[0];
+  };
+  const row = (m, drafted = '') => {
+    // A look is only made up for someone who has no picture to contradict.
+    const description = m.description || (m.photo || m.portrait ? '' : drafted);
+    if (description !== m.description) updateMember(m.id, { description });
+    return { id: m.id, name: m.name.trim(), role: roleOf(m.role), description };
+  };
+  const listed = supporting.map((c) => {
+    const member = take(c.name);
+    return member ? row(member, c.description) : c;
+  });
+  return [...listed, ...waiting.map((m) => row(m))];
 }
 
 // What both requests say about the comic being made.
@@ -509,6 +625,9 @@ export async function draftStoryline() {
     const nameCheck = sanitizeHeroName(state.hero?.name || 'Hero');
     if (nameCheck.flagged) showSafetyBanner(nameCheck.reason);
     const safePrompt = cleanPromptForSafety(prompt, 'Story plot').cleaned;
+    // Anything still being typed on the storyline screen reaches the cast first.
+    syncDraftFromInputs();
+    const members = state.cast.filter((c) => c.name.trim() && key(c.name) !== key(nameCheck.name));
 
     const sys = `Output STRICT JSON only. Plan the storyline of a ${state.pageCount}-page manga starring ${nameCheck.name} (${state.hero?.description || 'Anime hero'}). ${brief()}
 Give only the title, synopsis and characters. Do not write pages, panels or scenes yet.
@@ -518,12 +637,12 @@ Required JSON schema:
   "synopsis": "2-3 sentence summary of the storyline",
   "characters": {"hero": {"name": "${nameCheck.name}", "description": "Short description"}, "supporting": [{"name": "...", "role": "villain | ally | other", "description": "Their look: hair, face, build, clothing, colours"}]}
 }
-Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.`;
+Give each supporting character one role, and a short, concrete description of how they look, so that an artist can draw them the same way every time.${castBrief(members)}`;
     const parsed = await askForJson(`${sys}\n\nStory idea: ${safePrompt}`, 'Draft Storyline');
     const title = text(parsed.title) || 'Untitled Manga';
     const synopsis = text(parsed.synopsis) || safePrompt;
-    const supporting = [parsed.characters?.supporting || []].flat().map(character)
-      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase());
+    const supporting = withCast([parsed.characters?.supporting || []].flat().map(character)
+      .filter((c) => c.name && c.name.toLowerCase() !== nameCheck.name.toLowerCase()), members);
     document.getElementById('draftTitleInput').value = title;
     document.getElementById('draftSynopsisInput').value = synopsis;
     renderCharacters(supporting);
@@ -615,49 +734,84 @@ export function heroReferences() {
   return parts;
 }
 
-export async function renderComicPages() {
+let drawing = false;
+
+export const renderComicPages = () => makeComic(null);
+
+/** A new version that draws only what changed, and takes the other pictures from the latest one. */
+export async function renderChangedPages() {
+  const plan = redrawPlan();
+  if (plan && !plan.reasons.length && plan.dirty) await makeComic(plan);
+}
+
+// With no plan, everything is drawn.
+async function makeComic(plan) {
   const storyReady = ensureDraftPages() && hasStoryDraft();
   if (!hasHeroBase() || !storyReady) {
     addLog('warn', 'Comic', 'Complete both Character and Story flows before generating the comic.');
     updateComicGate();
     return;
   }
-  const btn = document.getElementById('genComicBtn');
+  if (drawing) return;
+  drawing = true;
+  const btn = document.getElementById(plan ? 'redrawBtn' : 'genComicBtn');
   const origText = btn.textContent;
   btn.disabled = true;
-  showLoaderOverlay('Drawing Manga Pages');
-  setLoaderProgress();
   try {
     const style = ART_STYLES.find(s => s.id === state.styleId) || ART_STYLES[0];
     const genre = GENRES.find(g => g.id === state.genreId) || GENRES[0];
     const script = state.draftScript;
     const pages = [];
     const pageLayouts = [];
+    const layoutIds = [];
     const usedLayouts = new Set();
+    const keptArchs = plan && keptLayouts(plan);
     let prevImg = null;
     const print = isPrintQuality();
     const configs = pageConfigs(print);
     const totalPages = (script.pages || []).length;
+    const redraw = plan ? plan.redraw : script.pages.map((_, i) => i);
     const heroName = state.hero?.name || '';
     const cast = castList(script.characters?.supporting);
-    const toDraw = portraitCast(script.pages || [], cast, heroName);
-    // One step for each portrait and page, and one for the title page.
-    const steps = toDraw.length + totalPages + 1;
-    let done = 0;
+    // A portrait already saved in the project is reused: it is only paid for once.
     const portraits = new Map();
+    for (const { name } of cast) {
+      const url = savedPortrait(name);
+      if (url) portraits.set(name, url);
+    }
+    const needed = new Set(redraw.flatMap((i) => charactersOnPage(script.pages[i], cast, heroName)));
+    const toDraw = portraitCast(script.pages || [], cast, heroName).filter((c) => needed.has(c) && !portraits.has(c.name));
+    // One step for each request: each portrait, each page drawn, and the title page of a whole comic.
+    const steps = toDraw.length + redraw.length + (plan ? 0 : 1);
+    let done = 0;
+    if (steps) {
+      showLoaderOverlay(plan ? 'Redrawing Manga Pages' : 'Drawing Manga Pages');
+      setLoaderProgress();
+    }
     for (const character of toDraw) {
       btn.textContent = `Drawing ${character.name}...`;
       setLoaderProgress(done++, steps, `Drawing ${character.name}`);
       const portrait = await createPortrait(character, state.styleId);
-      if (portrait) portraits.set(character.name, portrait);
+      if (portrait) {
+        portraits.set(character.name, portrait);
+        keepPortrait(character, portrait);
+      }
     }
+    // Taken now that the portraits exist.
+    const keys = drawnKeys();
     for (let idx = 0; idx < totalPages; idx++) {
       const p = script.pages[idx];
-      const arch = p.dynamicLayout || pickDynamicPageLayout(p, idx, totalPages, state.genreId, usedLayouts);
+      const arch = keptArchs?.[idx] || p.dynamicLayout || pickDynamicPageLayout(p, idx, totalPages, state.genreId, usedLayouts);
       usedLayouts.add(arch.id);
+      layoutIds.push(arch.id);
       pageLayouts.push(arch.label);
+      if (!redraw.includes(idx)) {
+        pages.push(plan.story.pages[idx]);
+        prevImg = print ? await compressDataUrl(pages[idx], STANDARD_SIDE, 0.78) : pages[idx];
+        continue;
+      }
       btn.textContent = `Drawing page ${p.page_number}/${totalPages} (${arch.label})...`;
-      setLoaderProgress(done++, steps, `Page ${idx + 1} of ${totalPages}`);
+      setLoaderProgress(done++, steps, plan ? `Redrawing page ${idx + 1} (${redraw.indexOf(idx) + 1} of ${redraw.length})` : `Page ${idx + 1} of ${totalPages}`);
       const parts = heroReferences();
       const present = charactersOnPage(p, cast, heroName);
       for (const { name } of present) {
@@ -665,7 +819,7 @@ export async function renderComicPages() {
       }
       const realistic = Boolean(state.hero?.keepRealistic);
       if (prevImg) parts.push({ text: 'Previous page (story continuity only, not a likeness source):' }, { inlineData: parseDataUrl(prevImg) });
-      const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
+      const panelsTxt = (p.panels || []).map(x => `Panel ${x.panel}${x.camera ? ` (${x.camera})` : ''}: ${x.action} ${x.dialogue ? `"${x.dialogue}"` : ''}`).join('\n');
       const safeSyn = cleanPromptForSafety(script.synopsis || '', 'Storyline').cleaned;
       const safePanels = cleanPromptForSafety(panelsTxt, 'Panel script').cleaned;
       parts.push({ text: `Manga Page artwork. Story context: ${safeSyn}. CRITICAL: Keep the hero's exact face, hair, and outfit identical to the attached reference sheet. ${realistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Genre: ${genre.directive}. DYNAMIC PAGE LAYOUT (MUST DIFFER FROM ADJACENT PAGES): ${arch.label} — ${arch.grid}, gutters: ${arch.gutters}. Do NOT reuse a uniform grid across consecutive pages. The whole image is a single ${PAGE_ASPECT} portrait book page, even if panels inside it are wide. Reading order: ${state.isRTL ? 'Japanese Right-to-Left' : 'Left-to-Right'}. NEVER draw a title, header, footer, page number or the comic's name anywhere. The only text is the dialogue and captions inside the panels, and sound effects. The panels fill the whole page with only a thin border around them, except for a small plain strip (about 6% of the page height) left at the very bottom. ${IMAGE_SAFETY_GUARD}${castRule(present, portraits)} Panels:\n${safePanels}` });
@@ -685,7 +839,7 @@ From `src/features/castArt.js`.
 
 ```js
 // Keeps supporting characters looking the same: who is on which page, their reference portraits,
-// and what each page request says about them. Portraits are used for one comic and never saved.
+// and what each page request says about them. Portraits are kept in the project's cast.
 
 export const MAX_PORTRAITS = 3;
 const ROLE_ORDER = { villain: 0, ally: 1, other: 2 };
@@ -694,6 +848,7 @@ const TITLES = /^((mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|lady|lord|capt
 
 /** The supporting characters as they are written into prompts. */
 export const castList = (supporting = []) => supporting.filter((c) => c.name).map((c) => ({
+  id: c.id,
   name: cleanPromptForSafety(c.name, 'Character name').cleaned,
   role: roleOf(c.role),
   description: cleanPromptForSafety(c.description || '', 'Character description').cleaned,
@@ -749,11 +904,24 @@ export function portraitCast(pages, cast, heroName) {
 export const portraitPrompt = (character, style) =>
   `Character reference portrait for a comic. Draw exactly ONE character and nobody else: ${character.name}. Look: ${character.description || 'a design that fits the name'}. Full body from head to feet, standing, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
 
+/** For a character with an uploaded picture, which is sent with the request. */
+export const picturePrompt = (character, style, keepLikeness) => {
+  const notes = character.description ? ` Notes from the user: ${character.description}.` : '';
+  const subject = keepLikeness
+    ? `Redraw exactly this subject as a comic character, instantly recognisable to someone who knows them: the same face, head shape, eyes, nose, mouth and ears; the same body shape, build and proportions; the same hair or fur, colours, markings, scars, glasses and other distinguishing features. Do NOT stylise, beautify, reshape or idealise any feature, and add none that is not there. An animal or pet stays an animal of the same species and breed with the same coat pattern; never make it human, and give it no clothes it is not wearing. The art style applies only to linework, shading and colour, never to anatomy or features.`
+    : `Use the picture as the reference for who they are, keeping their colouring and distinctive features; you may stylise them freely to suit the art style. An animal or pet stays an animal.`;
+  return `Character reference portrait for a comic. The attached picture shows ${character.name}, who may be a person or an animal. ${subject}${notes} Draw only this ONE character, whole from head to feet, facing the viewer, on a plain light grey background with no scenery. Style: ${style}. ABSOLUTELY NO text, letters, numbers, labels, logos, signatures, watermarks, captions or speech bubbles. ${IMAGE_SAFETY_GUARD}`;
+};
+
 /** Resolves to an image data URL, or null if it could not be made. Never throws. */
 export async function createPortrait(character, styleId) {
   try {
     const style = ART_STYLES.find((s) => s.id === styleId) || ART_STYLES[0];
-    const res = await requestPage([{ text: portraitPrompt(character, style.prompt) }], pageConfigs(false), `Portrait of ${character.name}`);
+    const member = memberById(character.id) || castMember(character.name);
+    const parts = member?.photo
+      ? [{ inlineData: parseDataUrl(member.photo) }, { text: picturePrompt(character, style.prompt, member.keepLikeness !== false) }]
+      : [{ text: portraitPrompt(character, style.prompt) }];
+    const res = await requestPage(parts, pageConfigs(false), `Portrait of ${character.name}`);
     const image = (res?.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
     if (!image) throw new Error('No image returned');
     const raw = `data:${image.inlineData.mimeType || 'image/png'};base64,${image.inlineData.data}`;
@@ -781,6 +949,214 @@ export function castRule(present, drawn) {
     return `- ${c.name} (${c.role === 'other' ? 'supporting character' : c.role}).${look}${ref}`;
   });
   return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
+}
+```
+
+### Supporting characters: the cast and the storyline
+From `src/features/castStore.js`.
+
+```js
+// The open project's supporting characters (state.cast), and how they stay in step with the rows of the
+// storyline. A row and its cast member share an id, so that a rename does not lose their pictures.
+
+const key = (name) => String(name || '').trim().toLowerCase();
+
+export const castMember = (name) => state.cast.find((c) => key(c.name) === key(name));
+export const memberById = (id) => state.cast.find((c) => c.id === id);
+
+export const savedPortrait = (name) => castMember(name)?.portrait || null;
+
+/** What a portrait is drawn from. The name is not part of it. */
+const lookOf = (c) => JSON.stringify([
+  (c.description || '').trim(),
+  c.photo ? `${c.photo.length}:${c.photo.slice(-64)}` : null,
+  c.photo ? c.keepLikeness !== false : null,
+  state.styleId,
+]);
+
+export const isOutdated = (c) => Boolean(c?.portrait && c.portraitLook && c.portraitLook !== lookOf(c));
+
+export function addMember(fields) {
+  const member = { id: crypto.randomUUID(), name: '', role: 'other', description: '', photo: null, portrait: null, keepLikeness: true, ...fields };
+  if (member.portrait) member.portraitLook = lookOf(member);
+  state.cast = [...state.cast, member];
+  return member;
+}
+
+export function updateMember(id, changes) {
+  state.cast = state.cast.map((c) => {
+    if (c.id !== id) return c;
+    // A portrait with no record of its look was drawn from what is there before this change.
+    const next = { ...c, ...(c.portrait && !c.portraitLook ? { portraitLook: lookOf(c) } : {}), ...changes };
+    if (changes.portrait) next.portraitLook = lookOf(next);
+    return next;
+  });
+}
+
+export function removeMember(id) {
+  state.cast = state.cast.filter((c) => c.id !== id);
+}
+
+/** Saves a portrait that was drawn while making a comic. */
+export function keepPortrait({ id, name, role, description }, portrait) {
+  const known = memberById(id) || castMember(name);
+  if (known) updateMember(known.id, { portrait });
+  else addMember({ ...(id ? { id } : {}), name, role, description, portrait });
+}
+
+/** Gives every storyline row an id: that of the cast member with its name, if there is one. Changes the rows. */
+export function linkRows(rows) {
+  const used = new Set(rows.map((row) => row.id).filter(Boolean));
+  for (const row of rows) {
+    if (row.id) continue;
+    const known = castMember(row.name);
+    row.id = known && !used.has(known.id) ? known.id : crypto.randomUUID();
+    used.add(row.id);
+  }
+}
+
+/** Copies what was changed in the storyline rows to the cast. A name being retyped is never cleared. */
+export function applyRowEdits(before, after) {
+  for (const row of after) {
+    const old = row.id && before.find((r) => r.id === row.id);
+    if (!old || !memberById(row.id)) continue;
+    const changes = Object.fromEntries(['name', 'role', 'description']
+      .filter((field) => row[field] !== old[field] && (field !== 'name' || row.name))
+      .map((field) => [field, row[field]]));
+    if (Object.keys(changes).length) updateMember(row.id, changes);
+  }
+}
+```
+
+### Supporting characters: the Cast screen
+From `src/features/castStudio.js`.
+
+```js
+// What the Cast screen does: lists, edits and draws supporting characters, keeping the storyline in step.
+
+const key = (name) => String(name || '').trim().toLowerCase();
+const rows = () => state.draftScript?.characters.supporting;
+const rowById = (id) => rows()?.find((r) => r.id === id);
+
+function showRows() {
+  if (!rows()) return;
+  renderCharacters(rows());
+  updateComicGate();
+}
+
+const entry = (id) => {
+  const member = memberById(id);
+  const from = member || rowById(id);
+  if (!from) return null;
+  return { photo: null, portrait: null, keepLikeness: true, ...from, inCast: Boolean(member), outdated: isOutdated(member) };
+};
+
+export const getCharacter = entry;
+
+/** The project's cast, then the characters that only the storyline has so far. */
+export function listCharacters() {
+  const storyOnly = (rows() || []).filter((r) => r.name && !memberById(r.id) && !castMember(r.name));
+  return [...state.cast, ...storyOnly].map((c) => entry(c.id));
+}
+
+/** Copies anything typed on the storyline screen to the cast. */
+export const readStoryline = () => syncDraftFromInputs();
+
+/**
+ * Applies an edit to the cast and to the character's storyline row. A character from the storyline joins
+ * the cast once they have a picture; one being added (`create`) joins the storyline once they have a name.
+ */
+export function saveCharacter(id, changes, { create = false } = {}) {
+  syncDraftFromInputs();
+  const next = { ...changes };
+  for (const field of ['name', 'description']) if (field in next) next[field] = next[field].trim();
+  const row = rowById(id);
+  if (memberById(id)) {
+    updateMember(id, next);
+  } else if (next.photo || next.portrait || (create && (next.name || next.description))) {
+    addMember({ id, name: row?.name || '', role: row?.role || 'other', description: row?.description || '', ...next });
+  }
+  const story = Object.fromEntries(['name', 'role', 'description'].filter((f) => f in next).map((f) => [f, next[f]]));
+  if (row) Object.assign(row, story);
+  else if (create && next.name && rows()) rows().push({ id, name: next.name, role: next.role || 'other', description: next.description || '' });
+  else return;
+  showRows();
+}
+
+/** A newly added character with the name of a storyline character is that character. */
+export function joinStoryRow(id) {
+  syncDraftFromInputs();
+  const member = memberById(id);
+  const other = member?.name && rows()?.find((r) => r.id !== id && !memberById(r.id) && key(r.name) === key(member.name));
+  if (!other) return;
+  const description = member.description || (member.photo || member.portrait ? '' : other.description);
+  updateMember(id, { description });
+  state.draftScript.characters.supporting = rows().filter((r) => r.id !== id);
+  Object.assign(other, { id, name: member.name, role: member.role, description });
+  showRows();
+}
+
+/** The same, for a name typed on the storyline screen. Changes the row's fields in place, to keep the focus. */
+export function linkStoryRow(element) {
+  const name = element.querySelector('[data-field="name"]').value;
+  const member = castMember(name);
+  if (!member || memberById(element.dataset.castId)) return;
+  if (element.parentElement.querySelector(`[data-cast-id="${CSS.escape(member.id)}"]`)) return;
+  element.dataset.castId = member.id;
+  const description = element.querySelector('[data-field="description"]');
+  if (!description.value.trim()) {
+    description.value = member.description;
+    element.querySelector('[data-field="role"]').value = member.role;
+  }
+  syncDraftFromInputs();
+  updateMember(member.id, {
+    role: element.querySelector('[data-field="role"]').value,
+    description: description.value.trim(),
+  });
+  updateComicGate();
+}
+
+/** Removes the character from the cast and from the storyline. */
+export function deleteCharacter(id) {
+  syncDraftFromInputs();
+  removeMember(id);
+  if (!rowById(id)) return;
+  state.draftScript.characters.supporting = rows().filter((r) => r.id !== id);
+  showRows();
+}
+
+/** A chosen file, resized like the hero's photo. */
+export function readPicture(file) {
+  return new Promise((resolve, reject) => {
+    if (!file?.type?.startsWith('image/')) { reject(new Error('Choose a picture file.')); return; }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('The picture could not be read.'));
+    reader.onload = async () => {
+      const picture = await compressDataUrl(reader.result, 1024, 0.9);
+      // compressDataUrl hands back its input when it cannot read it.
+      if (picture === reader.result) reject(new Error('The picture could not be read.'));
+      else resolve(picture);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Draws one portrait in the project's art style. Resolves false if none was made. */
+export async function drawPortrait(id) {
+  syncDraftFromInputs();
+  const character = entry(id);
+  if (!character?.name) return false;
+  showLoaderOverlay(`Drawing ${character.name}`);
+  try {
+    const [subject] = castList([character]);
+    const portrait = await createPortrait(subject, state.styleId);
+    // The character may have been removed, or the project closed, while waiting.
+    if (!portrait || !entry(id)) return false;
+    saveCharacter(id, { portrait });
+    return true;
+  } finally {
+    hideLoaderOverlay();
+  }
 }
 ```
 

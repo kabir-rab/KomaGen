@@ -17,7 +17,7 @@ export function renderLibrary() {
     `<div onclick="openStory(${idx})" class="p-3 rounded-xl bg-[#141418] border border-white/10 flex items-center justify-between gap-2 cursor-pointer">
       <div class="min-w-0">
         <div class="text-xs font-semibold text-white truncate">${escapeHtml(s.title)}</div>
-        <div class="text-[10px] text-zinc-400">${s.pages.length}P • ${s.isRTL ? 'RTL' : 'LTR'}</div>
+        <div class="text-[10px] text-zinc-400">${s.pages.length}P • ${s.isRTL ? 'RTL' : 'LTR'}${s.version ? ` • Version ${Number(s.version)}` : ''}</div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button onclick="event.stopPropagation(); exportStoryPDFByIndex(${idx});" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#7C5CFC]/20 hover:bg-[#7C5CFC]/30 border border-[#7C5CFC]/40 text-[#d8b4fe] font-medium">PDF</button>

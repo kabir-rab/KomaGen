@@ -1,6 +1,6 @@
 # KomaGen: developer guide
 
-**Version 1.0.0-beta.42.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
+**Version 1.0.0-beta.43.** For users, see [README.md](README.md). For the full design and rules, see [SPEC.md](SPEC.md).
 
 ## Stack
 
@@ -76,7 +76,13 @@ Pushing to `main` publishes. **Deploy to GitHub Pages** (`.github/workflows/depl
 
 For a new copy of the repository, set **Settings → Pages → Source** to **GitHub Actions** once.
 
-To undo a release, revert its merge commit on `main` and give the revert a new version. Installed copies only pick up a change that produces a new build.
+### Roll back
+
+To put an earlier release back on the website: on GitHub, **Actions → Roll back → Run workflow**, and give a release tag. `v1.0.0-beta.42` is the last version before Projects. It changes nothing in the repository, so the next push to `main`, or running **Deploy to GitHub Pages** by hand, brings the newest version back. Installed copies update themselves when next opened.
+
+Rolling back keeps saved work: comics stay in the same place, and the earlier version finds the hero as it was when Projects first opened. Projects are kept and reappear when you move forward. Keep it that way: don't change the meaning of the `komagen_db_v6` data.
+
+To undo a release for good, revert its merge commit on `main` and give the revert a new version.
 
 ## Layout
 
@@ -84,7 +90,7 @@ To undo a release, revert its merge commit on `main` and give the revert a new v
 src/
   main.jsx, App.jsx     start-up and screen tree
   appInfo.js            version and release date shown in About
-  components/           screens (hero, create, library, reader), layout and dialogs
+  components/           screens (projects, hero, cast, create, library, reader), layout and dialogs
   features/             app logic, one concern per file
   pwa/                  updates and install
   styles/               Tailwind entry and custom CSS
@@ -97,7 +103,8 @@ tests/                  browser tests
 
 - React renders the markup once. `features/` then changes the DOM by id. Do not add React state for those elements, or a re-render can overwrite them.
 - `boot.js` puts every feature function on `window`, because generated markup calls them by name.
-- `state.js` holds the shared state. The hero and stories are saved in IndexedDB.
+- `state.js` holds the shared state. Comics are saved in IndexedDB `komagen_db_v6`.
+- A project (`projects.js`, database `komagen_projects`) is a saved copy of the hero and story screens. Opening one fills the screens; closing it saves and clears them. Anything new that belongs to a project must be added to `capture()` and `show()`.
 - React leaves out clicks on a button rendered with `disabled`, even if code later enables it. Enable and disable from one side only.
 - Components that keep their own state listen for events in `uiEvents.js`.
 - The Content Security Policy is added at build time only, so test the built app.
