@@ -4,7 +4,7 @@ import { ART_STYLES } from './config.js';
 import { addLog } from './console.js';
 import { roleOf } from './gates.js';
 import { parseDataUrl } from './hero.js';
-import { castEditPrompt, castPageRule, castPhotoPrompt } from './likeness.js';
+import { castEditPrompt, castPageRule, castPhotoPrompt, sameRealismRule } from './likeness.js';
 import { fitToPage, STANDARD_SIDE } from './pageFormat.js';
 import { IMAGE_SAFETY_GUARD, cleanPromptForSafety } from './safety.js';
 import { compressDataUrl } from './storage.js';
@@ -154,7 +154,7 @@ export const portraitLabel = (character) =>
   `Reference portrait of ${character.name}, a supporting character who is NOT the hero:`;
 
 /** What a page request says about the supporting characters on it. `drawn` are those whose portrait is attached. */
-export function castRule(present, drawn) {
+export function castRule(present, drawn, style) {
   if (!present.length) return '';
   const lines = present.map((c) => {
     const member = memberById(c.id) || castMember(c.name);
@@ -164,10 +164,11 @@ export function castRule(present, drawn) {
       ? ` The attached image labelled "Reference portrait of ${c.name}" is ${c.name}: keep face, hair, build, outfit and colours identical to it.`
       : ' Keep face, hair, build, outfit and colours the same in every panel.';
     // A real picture outranks any written description of them.
-    if (locked) return `${who}${ref} ${castPageRule(c.name, member.changes)}`;
+    if (locked) return `${who}${ref} ${castPageRule(c.name, style, member.changes)}`;
     const look = c.description && !looksFromPicture(member) ? ` Look: ${c.description.replace(/[.\s]+$/, '')}.` : '';
     const asked = member?.changes?.length ? ` The user then changed: ${member.changes.join('; ')}.` : '';
     return `${who}${look}${asked}${ref}`;
   });
-  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n`;
+  const real = present.some((c) => isLocked(memberById(c.id) || castMember(c.name)));
+  return `\nSUPPORTING CHARACTERS named on this page (none of them is the hero; never give one the hero's face, hair or outfit, or the hero theirs; draw each only where the panels call for them):\n${lines.join('\n')}\n${real ? `${sameRealismRule}\n` : ''}`;
 }

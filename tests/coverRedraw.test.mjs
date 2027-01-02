@@ -101,6 +101,7 @@ test('one request redraws only the title page, in the comic\'s style, with the t
     assert.match(text, /together with Mika\. No one else named in the story appears\./);
     assert.match(text, /SUPPORTING CHARACTERS[\s\S]*- Mika \(supporting character\)\. The attached image labelled "Reference portrait of Mika"/);
     assert.match(text, /STRICT SAFETY RULES/);
+    assert.match(text, /CRITICAL LIKENESS: Mika is real[\s\S]*applies ONLY to linework[\s\S]*same level of realism/);
 
     const now = await cover(page);
     assert.notEqual(now.art, old.art);
