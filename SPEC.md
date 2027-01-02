@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.46.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.47.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -96,7 +96,7 @@ All calls are `POST {base}/{model}:generateContent` with the key in the `x-goog-
 2. **Edit:** send the current hero (and the original photo if realistic) with only the requested change. Lock everything else. Record it in `hero.changes`, which overrides the real photo in later edits, pages and the cover.
 3. **Storyline, two requests:** first JSON with title, synopsis and characters only; after the user confirms, a second request with those exact values and names returns the pages of panels. No placeholder pages.
 4. **Pages:** one call per page, in order. Ask for 2:3 portrait with `generationConfig.imageConfig.aspectRatio`, plus `generationConfig.imageConfig.imageSize: "2K"` when **Print quality** is on. If Google refuses the request (HTTP 400, not a bad key), retry without the size, then without the shape. Fit every result onto a 2:3 page without cropping: white around other shapes, differences under 2% stretched. Send the hero sheet, the original photo if realistic, and the previous page for continuity, each labelled. Choose a layout for each page, avoiding repeats. The prompt gives no title or page numbers and forbids headers, footers and the comic's name; panels fill the page, leaving a plain strip about 6% high at the bottom for the marks.
-5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
+5. **Character portraits:** before drawing pages, ask the image model for one full-body portrait, plain background and no lettering, of each supporting character named in the scenes: at most 3, villains first, then allies, then others. Every cast member, mentioned or not, is offered on every page's tick list, with the hero fixed. A **Title page** card heads the scene list with its own ticks (default: the first villain), a **Redraw title page** button (one image, latest comic only) and **What was sent**. The cover request sends page 1 as a style guide (same art style, linework and colouring; no copied composition or lettering), the chosen style prompt ahead of mood, and the ticked characters' portraits, pictures and likeness rules. A page's characters are the boxes ticked under **Who's in this page** or, until the user ticks, the union of each panel's `characters` list from the scene writer and the names (or a first name no one shares) in its actions and dialogue. A page request attaches only their portraits, each labelled with the name, after the hero references and before the previous page; the prompt also describes every character named. With likeness on, neither the storyline nor the scene request sends the character's written description, both tell the writer not to describe the appearance of the hero or pictured characters, the previous page is not sent with their pages, and each drawn page records what was sent (shown under **What was sent**). With likeness on, the page also attaches the character's picture, labelled `Real picture of NAME`, after their portrait, with likeness rules in place of the description. A failed portrait is logged and the page relies on the picture or description. Portraits are saved in the project and reused; the cover does not use them.
 6. While waiting, show a full-screen loader with rotating lines. Its ring counts one step for each portrait, page and title page.
 
 **After drawing.** Save the comic to the Library, open the reader and record it as the next version in the project, which keeps its hero and story. If a page or the save fails, lose nothing and record no version.
@@ -278,23 +278,94 @@ const SECONDARY = 'w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border bo
 const GENERATE_LABEL = 'Confirm & Generate Comic Pages';
 const images = (n) => (n ? `${n} image${n === 1 ? '' : 's'}` : 'no images');
 
-// The supporting characters a page can be ticked for.
-const namedRows = () => (state.draftScript?.characters?.supporting || []).filter((c) => c.name);
+// A picture's length and end are enough to tell it apart.
+const tail = (url) => url && `${url.length}:${url.slice(-64)}`;
+const memberOf = (c) => memberById(c.id) || castMember(c.name);
+const pictureOf = (c) => memberOf(c)?.portrait || memberOf(c)?.photo || null;
 
-function whoGroup(page, idx, rows) {
-  if (!rows.length) return '';
-  const here = new Set(charactersOnPage(page, rows, state.hero?.name || '').map((c) => c.id));
+// What the chips on the cards show. When it changes, the cards are out of date.
+const characterKey = () => JSON.stringify([
+  state.hero?.name, tail(state.hero?.image),
+  ...roster().map((c) => [c.id, c.name, c.role, tail(pictureOf(c))]),
+]);
+let shownCharacters = '';
+
+// A tickable character. Without `attrs` it is the hero: always ticked, and not to be changed.
+function chip({ key, name, src, on, attrs, pictures }) {
+  if (src) pictures.set(key, src);
+  const face = src
+    ? `<img data-thumb="${escapeHtml(key)}" alt="" class="w-full h-full object-cover" />`
+    : escapeHtml([...String(name).trim()][0]?.toUpperCase() || '?');
+  return `<button type="button" ${attrs || 'data-hero-chip disabled title="Your hero is always included"'} aria-pressed="${on}" class="min-h-[44px] min-w-[44px] max-w-full flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-lg border text-xs ${on ? 'bg-[#7C5CFC]/25 border-[#7C5CFC] text-white' : 'bg-white/5 border-white/10 text-zinc-400'}"><span aria-hidden="true" class="w-8 h-8 shrink-0 rounded-md overflow-hidden bg-black/40 flex items-center justify-center text-[11px] font-semibold text-zinc-400">${face}</span><span aria-hidden="true">${on ? '✓' : ''}</span><span data-name class="min-w-0 break-words text-left">${escapeHtml(name)}</span></button>`;
+}
+
+const heroChip = (pictures) => chip({ key: 'hero', name: state.hero?.name || 'Hero', src: state.hero?.image, on: true, pictures });
+
+const chipGroup = (label, chips, heading = 'text-[10px] text-zinc-400') => `
+        <div role="group" aria-label="${label}" class="space-y-1">
+          <div class="${heading}">${label}</div>
+          <div class="flex flex-wrap gap-1.5">${chips.join('')}</div>
+        </div>`;
+
+function whoGroup(page, idx, everyone, pictures) {
+  const here = new Set(charactersOnPage(page, everyone, state.hero?.name || '').map((c) => c.id));
+  const toChip = (c) => chip({ key: c.id, name: c.name, src: pictureOf(c), on: here.has(c.id), attrs: `data-who="${escapeHtml(c.id)}" data-who-page="${idx}"`, pictures });
+  const others = everyone.filter((c) => !here.has(c.id));
   return `
-      <div role="group" aria-label="Who's in page ${escapeHtml(page.page_number)}" class="space-y-1">
+      <div role="group" aria-label="Who's in page ${escapeHtml(page.page_number)}" class="space-y-1.5">
         <div class="text-[11px] font-semibold text-white">Who's in this page</div>
-        <div class="flex flex-wrap gap-1.5">
-          ${rows.map((c) => {
-    const on = here.has(c.id);
-    return `<button type="button" data-who="${escapeHtml(c.id)}" data-who-page="${idx}" aria-pressed="${on}" class="min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs ${on ? 'bg-[#7C5CFC]/25 border-[#7C5CFC] text-white' : 'bg-white/5 border-white/10 text-zinc-400'}"><span aria-hidden="true">${on ? '✓ ' : ''}</span>${escapeHtml(c.name)}</button>`;
-  }).join('')}
-        </div>
-        <div class="text-[10px] text-zinc-500">Ticked characters have their pictures sent with this page.</div>
+        ${chipGroup('In the scene', [heroChip(pictures), ...everyone.filter((c) => here.has(c.id)).map(toChip)])}
+        ${others.length ? chipGroup('Everyone else in your Cast', others.map(toChip)) : ''}
+        <div class="text-[10px] text-zinc-500">Tick anyone to add them, even if the scene does not mention them. Your hero is always included.</div>
+        <button type="button" data-new-character class="min-h-[44px] w-full rounded-lg border border-dashed border-white/15 text-xs text-[#c4b5fd] hover:bg-white/5">+ New character</button>
       </div>`;
+}
+
+// The first card of the scenes: who is on the title page, and the art it has now.
+function titleCard(everyone, open, pictures) {
+  const latest = latestComic();
+  const art = latest?.story.cover?.art;
+  if (art) pictures.set('cover', art);
+  const on = new Set(coverCharacters().map((c) => c.id));
+  const sent = state.draftScript.cover?.sent;
+  return `
+    <div data-title-card class="bg-[#141418] border border-white/10 rounded-2xl p-3.5 space-y-2">
+      <div class="text-xs font-semibold text-[#c4b5fd]">Title page</div>
+      <div class="flex items-start gap-3">
+        ${art ? '<img data-thumb="cover" data-cover-art alt="Current title page art" class="w-16 shrink-0 aspect-[2/3] object-cover rounded-lg border border-white/10" />' : ''}
+        <p class="text-[10px] text-zinc-400">Drawn in the comic's style, using page 1 as the guide.</p>
+      </div>
+      ${chipGroup("Who's on the cover", [heroChip(pictures), ...everyone.map((c) => chip({ key: c.id, name: c.name, src: pictureOf(c), on: on.has(c.id), attrs: `data-cover-who="${escapeHtml(c.id)}"`, pictures }))], 'text-[11px] font-semibold text-white')}
+      ${latest ? '<button type="button" data-redraw-cover class="min-h-[44px] w-full rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white disabled:opacity-45">Redraw title page (1 image)</button>' : ''}
+      ${sent?.length ? `
+      <details data-cover-sent ${open ? 'open' : ''} class="text-[11px] text-zinc-400">
+        <summary class="cursor-pointer py-2">What was sent</summary>
+        <ul class="list-disc pl-4">${sent.map((label) => `<li>${escapeHtml(label)}</li>`).join('')}</ul>
+      </details>` : ''}
+    </div>`;
+}
+
+// “+ New character” was used on current scenes: the scenes' key then, and who was in the storyline.
+let adding = null;
+
+export function startNewCharacter() {
+  const draft = state.draftScript;
+  adding = draft && hasStoryDraft()
+    ? { draft, key: draft.scenesKey, ids: new Set(draft.characters.supporting.map((c) => c.id)) }
+    : null;
+}
+
+// A character added from a scene card is there to be ticked, so that alone does not make the scenes stale.
+function keepScenesCurrent() {
+  if (!adding || adding.draft !== state.draftScript) return;
+  const now = sceneKey();
+  if (now === adding.draft.scenesKey) return;
+  const [synopsis, cast, ...rest] = JSON.parse(now);
+  const rows = adding.draft.characters.supporting.filter((c) => c.name);
+  cast.supporting = cast.supporting.filter((_, i) => adding.ids.has(rows[i].id));
+  if (JSON.stringify([synopsis, cast, ...rest]) !== adding.key) return;
+  adding.draft.scenesKey = now;
+  updateComicGate();
 }
 
 const sentList = (page, open) => (page.sent?.length ? `
@@ -862,7 +933,7 @@ async function makeComic(plan) {
     const totalPages = (script.pages || []).length;
     const redraw = plan ? plan.redraw : script.pages.map((_, i) => i);
     const heroName = state.hero?.name || '';
-    const cast = castList(script.characters?.supporting);
+    const cast = castList(roster());
     // A portrait already saved in the project is reused: it is only paid for once.
     const portraits = new Map();
     for (const { name } of cast) {
@@ -1424,20 +1495,65 @@ export const COVER_DIRECTIONS = [
   'Side profile of the hero against a large, simple symbol of the story, such as the moon or a doorway.',
 ];
 
+const picture = (label, url) => [{ text: label }, { inlineData: parseDataUrl(url) }];
+
+// The ticked characters' pictures, labelled as on a page. `sent` gets a short name for each.
+function characterReferences(characters, sent) {
+  const parts = [];
+  const drawn = new Set();
+  for (const { id, name } of characters) {
+    const before = sent.length;
+    const portrait = savedPortrait(name);
+    if (portrait) {
+      drawn.add(name);
+      parts.push(...picture(portraitLabel({ name }), portrait));
+      sent.push(`${name}: portrait`);
+    }
+    // The same member that castRule writes the likeness rules for.
+    const member = memberById(id) || castMember(name);
+    if (isLocked(member)) {
+      parts.push(...picture(`Real picture of ${name} (likeness only, ignore its background):`, member.photo));
+      sent.push(`${name}: photo`);
+    }
+    if (sent.length === before) sent.push(`${name}: description only`);
+  }
+  return { parts, drawn };
+}
+
 /**
  * Asks Gemini for cover art with no lettering, in the chosen art style.
- * Resolves to a 2:3 image data URL, or null if it could not be made. Never throws.
+ * `guide` is page 1 of the comic, whose drawing style the cover copies. `characters` are shown beside the hero.
+ * Resolves to { art, sent } (a 2:3 image data URL and short names of the pictures that went with
+ * the request), or null if it could not be made. Never throws.
  */
-export async function createCoverArt({ title, synopsis, styleId, genreId, print }) {
+export async function createCoverArt({ title, synopsis, styleId, genreId, print, guide, characters = [], fallback = 'The first page is used instead.' }) {
   try {
     const style = ART_STYLES.find(s => s.id === styleId) || ART_STYLES[0];
     const genre = GENRES.find(g => g.id === genreId) || GENRES[0];
     const safeTitle = cleanPromptForSafety(title || 'Untitled Manga', 'Comic title').cleaned;
     const safeSyn = cleanPromptForSafety(synopsis || '', 'Storyline').cleaned;
     const direction = COVER_DIRECTIONS[Math.floor(Math.random() * COVER_DIRECTIONS.length)];
-    const parts = heroReferences();
-    const likeness = parts.length ? 'CRITICAL: The picture features the hero. Keep their exact face, hair, and outfit identical to the attached reference sheet.' : 'The picture features the hero of the story.';
-    parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} Style: ${style.prompt}. Mood (${genre.label}): ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep the hero's face clear of both. ${IMAGE_SAFETY_GUARD}` });
+    const parts = [];
+    const sent = [];
+    if (guide) {
+      // A print page is too big to send back.
+      parts.push(...picture('Style guide (page 1 of this comic):', await compressDataUrl(guide, STANDARD_SIDE, 0.78)));
+      sent.push('Page 1 (style guide)');
+    }
+    const hero = heroReferences();
+    parts.push(...hero);
+    if (state.hero?.image) sent.push('Hero drawing');
+    if (state.hero?.keepRealistic && state.hero.originalImage) sent.push('Hero photo');
+    const present = castList(characters);
+    const cast = characterReferences(present, sent);
+    parts.push(...cast.parts);
+
+    const match = guide ? ' The attached image labelled "Style guide" is a page of this comic: the cover must match its art style, linework, colouring and rendering exactly. Do NOT copy its composition, its panels or any of its lettering, and do not take who appears or what anyone looks like from it.' : '';
+    const likeness = hero.length ? 'CRITICAL: The picture features the hero. Keep their exact face, hair, and outfit identical to the attached reference sheet.' : 'The picture features the hero of the story.';
+    const names = present.map((c) => c.name);
+    const who = `ON THE COVER: ${names.length ? `the hero as the main figure, together with ${names.join(', ')}` : 'the hero only'}. No one else named in the story appears.`;
+    const rules = present.length ? `${castRule(present, cast.drawn)}Every supporting character listed above appears on this cover, once each.` : '';
+    parts.push({ text: `Draw ONE cover illustration for a comic book: a single full-bleed ${PAGE_ASPECT} portrait picture, not split into panels. ART STYLE (it comes first: the mood below must never change it): ${style.prompt}.${match} ${likeness} ${state.hero?.keepRealistic ? realisticPageRule(style.prompt, state.hero?.changes) : ''} ${who}${rules} Mood (${genre.label}), for feeling and lighting only, within that art style: ${MOODS[genre.id]}. Composition: ${direction} The story, for inspiration only and never to be written in the picture: "${safeTitle}". ${safeSyn} ABSOLUTELY NO text, letters, numbers, logos, signatures, watermarks, captions, sound effects or speech bubbles anywhere. Keep calm, uncluttered space near the top and near the bottom, where a title is added later; keep every face clear of both. ${IMAGE_SAFETY_GUARD}` });
     const res = await requestPage(parts, pageConfigs(print), 'Title page');
     const image = (res?.candidates?.[0]?.content?.parts || []).find(x => x.inlineData?.data);
     if (!image) throw new Error('No image returned');
@@ -1445,9 +1561,9 @@ export async function createCoverArt({ title, synopsis, styleId, genreId, print 
     const art = await fitToPage(raw, print ? { longSide: PRINT_SIDE, quality: 0.9 } : { longSide: STANDARD_SIDE, quality: 0.78 });
     // fitToPage hands back its input when the picture cannot be read.
     if (art === raw) throw new Error('The picture could not be read');
-    return art;
+    return { art, sent };
   } catch (e) {
-    addLog('warn', 'Comic', `The title page art could not be made (${e.message}). The first page is used instead.`);
+    addLog('warn', 'Comic', `The title page art could not be made (${e.message}). ${fallback}`);
     return null;
   }
 }

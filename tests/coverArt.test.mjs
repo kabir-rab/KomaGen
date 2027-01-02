@@ -25,6 +25,8 @@ test('a new comic gets title page art, and the pages are asked for as before', a
     assert.match(texts(covers[0]), /Modern shonen anime manga style/);
     assert.match(texts(covers[0]), /NO text, letters/);
     assert.match(texts(covers[0]), /Character sheet of the hero/);
+    assert.match(texts(covers[0]), /Style guide \(page 1 of this comic\)/);
+    assert.match(texts(covers[0]), /colouring and rendering exactly/);
     assert.match(texts(covers[0]), /STRICT SAFETY RULES/);
     assert.doesNotMatch(covers[0], /Manga Page/);
     assert.deepEqual(JSON.parse(covers[0]).generationConfig.imageConfig, { aspectRatio: '2:3' });
