@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { callGemini } from './api.js';
 import { addLog } from './console.js';
 import { escapeHtml } from './security.js';
-import { castMember, isLocked, linkRows, memberById, updateMember } from './castStore.js';
+import { castMember, linkRows, looksFromPicture, memberById, updateMember } from './castStore.js';
 import { CHARACTER_ROLES, hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
@@ -18,6 +18,12 @@ const ROLE_LABELS = { villain: 'Villain', ally: 'Ally', other: 'Other' };
 const character = (value) => (typeof value === 'string'
   ? { name: value.trim(), role: 'other', description: '' }
   : { name: text(value?.name), role: roleOf(value?.role), description: text(value?.description) });
+
+/** A storyline row of a character with a picture shows no looks box. The box keeps its text. */
+export function showPictureLook(row, pictured) {
+  row.querySelector('[data-field="description"]').classList.toggle('hidden', pictured);
+  row.querySelector('[data-picture-look]').classList.toggle('hidden', !pictured);
+}
 
 export function renderCharacters(list) {
   const field = 'w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#7C5CFC]';
@@ -32,8 +38,12 @@ export function renderCharacters(list) {
         <button type="button" data-remove="${i}" aria-label="Remove character ${i + 1}" class="px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs shrink-0">Remove</button>
       </div>
       <textarea data-field="description" rows="2" placeholder="Looks: hair, face, build, clothes, colours" aria-label="Character ${i + 1} description" class="${field} text-xs resize-none">${escapeHtml(c.description)}</textarea>
+      <p data-picture-look class="hidden text-[11px] text-zinc-400">Their look comes from their picture.</p>
     </div>
   `).join('');
+  document.querySelectorAll('#draftCharacterList [data-character]').forEach((row, i) => {
+    showPictureLook(row, looksFromPicture(memberById(list[i].id) || castMember(list[i].name)));
+  });
 }
 
 export function addCharacter() {
@@ -60,8 +70,8 @@ function castBrief(members) {
   const given = members.map((c) => ({
     name: cleanPromptForSafety(c.name, 'Character name').cleaned,
     role: roleOf(c.role),
-    // A locked character's picture decides their look, so what is written about them stays here.
-    description: isLocked(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
+    // A picture decides their look, so what is written about them stays here.
+    description: looksFromPicture(c) ? '' : cleanPromptForSafety(c.description || '', 'Character description').cleaned,
     ...(c.photo ? { hasPicture: true } : {}),
   }));
   return `\nThe project already has these supporting characters. Use these characters, with these exact names and roles: put every one of them in "supporting" with the description given, and add others only if the story needs them. Where "hasPicture" is true and the description is empty, their look comes from a picture, so leave it empty.
@@ -185,7 +195,7 @@ export async function createScenes() {
       supporting: supporting.map((c, i) => ({
         name: clean(c.name, 'Character name'),
         role: roleOf(c.role),
-        ...(isLocked(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
+        ...(looksFromPicture(members[i]) ? {} : { description: clean(c.description, 'Character description') }),
       }))
     };
     const sys = `Output STRICT JSON only. Create a ${state.pageCount}-page manga script starring ${cast.hero.name}. ${brief()}

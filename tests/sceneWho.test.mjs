@@ -41,21 +41,22 @@ async function written(members) {
   return { app, storyline, scenes };
 }
 
-test('a locked character\'s description is sent to neither writing request, and is kept', async () => {
+test('the description of a character with a picture is sent to neither writing request, and is kept', async () => {
   const { app, storyline, scenes } = await written(MEMBERS);
   try {
     assert.deepEqual(given(storyline, 'Project characters: '), [
       { name: 'Bix', role: 'ally', description: '', hasPicture: true },
-      { name: 'Nia', role: 'ally', description: 'long black braid', hasPicture: true },
+      { name: 'Nia', role: 'ally', description: '', hasPicture: true },
       { name: 'Rex', role: 'villain', description: 'silver mask' },
     ]);
     assert.deepEqual(given(scenes, 'Confirmed storyline: ').characters.supporting, [
       { name: 'Bix', role: 'ally' },
-      { name: 'Nia', role: 'ally', description: 'long black braid' },
+      { name: 'Nia', role: 'ally' },
       { name: 'Rex', role: 'villain', description: 'silver mask' },
     ]);
     for (const prompt of [storyline, scenes]) {
       assert.ok(!prompt.includes('brown spotted terrier'));
+      assert.ok(!prompt.includes('long black braid'));
       assert.match(prompt, RULE);
       assert.match(prompt, /whose look comes from a picture: Bix, Nia\./);
     }

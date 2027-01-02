@@ -108,7 +108,9 @@ test('a page is sent the real picture of each locked character on it, and of nob
     assert.match(promptOf(pages[0]), /CRITICAL LIKENESS: Mika Sato is real\. The image labelled "Real picture of Mika Sato"/);
     assert.match(promptOf(pages[2]), /CRITICAL LIKENESS: Pip is real/);
     assert.doesNotMatch(promptOf(pages[1]), /Old Bram is real|Real picture of/);
-    assert.match(promptOf(pages[1]), /Old Bram \(ally\)\. Look: white beard\./);
+    // He has a picture, so his description is not sent even with likeness off.
+    assert.match(promptOf(pages[1]), /Old Bram \(ally\)\./);
+    assert.doesNotMatch(promptOf(pages[1]), /white beard/);
     assert.doesNotMatch(promptOf(pages[0]), /Lord Vex is real|short blue hair/);
 
     assert.ok(pages.every((r) => !sends(r, photos.bram) && !sends(r, photos.zed)));
