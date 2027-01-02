@@ -137,10 +137,10 @@ test('a character with a picture: consent, likeness, outdated portraits, saving 
     assert.equal(project.data.cast[0].photo.blob.startsWith('image/'), true);
     assert.deepEqual([project.data.cast[0].kind, project.data.cast[0].mode, project.data.cast[0].keepLikeness], ['pet', 'upload', false]);
 
-    // A drawn character opens on their portrait. Text mode asks before removing the picture.
+    // A named character opens on Mode, their picture highlighted. Text mode asks before removing the picture.
     await edit(page, 'Biscuit');
-    assert.match(await step(page), /Step 4 of 4/);
-    await toStep(page, 2);
+    assert.match(await step(page), /Step 2 of 4/);
+    assert.equal(await page.getAttribute('#castModePicture', 'aria-pressed'), 'true');
     await page.click('#castModeText');
     await page.click('#confirmCancelBtn');
     assert.ok((await cast(page))[0].photo);
@@ -184,6 +184,7 @@ test('the cast reaches the storyline, and stays linked through edits on either s
 
     // A portrait alone leaves the scenes as they are.
     await edit(page, 'Lord Vex');
+    await page.click('#castModeText');
     await draw(app);
     assert.equal(await fresh(page), true);
 
@@ -208,6 +209,7 @@ test('the cast reaches the storyline, and stays linked through edits on either s
     // A story character is edited and drawn like any other, and stays the same one.
     assert.equal(await page.locator('#castList li').count(), 2);
     await edit(page, 'Mika');
+    await page.click('#castModeText');
     await page.fill('#castDesc', 'blue hair');
     await draw(app);
     assert.deepEqual((await cast(page)).map((c) => [c.name, c.description]), [['Lady Vex', 'gold mask'], ['Mika', 'blue hair']]);
@@ -416,7 +418,6 @@ test('the description of a character with a picture is kept, but not shown on th
     assert.equal(await look.textContent(), 'Your description: purple spots');
 
     await edit(page, 'Biscuit');
-    await page.click('#castChangeModeBtn');
     await page.click('#castModePicture');
     await picture(page);
     await page.evaluate(() => window.switchTab('create'));
@@ -424,6 +425,7 @@ test('the description of a character with a picture is kept, but not shown on th
 
     // Neither the portrait (likeness off), the scenes, the pages nor a new storyline is told of it.
     await edit(page, 'Biscuit');
+    await toStep(page, 3);
     await page.click('#castLikeness');
     const portrait = await draw(app);
     assert.doesNotMatch(textOf(portrait), /purple spots/);

@@ -31,6 +31,7 @@ async function storyline(page) {
 
 async function recreate(page) {
   await page.click('#createScenesBtn');
+  if (await page.isVisible('#confirmModal')) await page.click('#confirmOkBtn');
   await page.waitForSelector('#story-step-3:not(.hidden)');
 }
 
@@ -100,8 +101,6 @@ test('changing anything the scenes were written from makes them stale', async ()
       removed: () => page.click('#draftCharacterList [data-remove-member]'),
       pages: () => page.evaluate(() => { window.state.pageCount = 3; }),
       genre: () => page.evaluate(() => { window.state.genreId = 'none-of-these'; }),
-      style: () => page.evaluate(() => { window.state.styleId = 'none-of-these'; }),
-      direction: () => page.evaluate(() => window.toggleRTL()),
       hero: () => page.evaluate(() => { window.state.hero.name = 'Kai'; }),
     };
     // A new title, name or look keeps the scenes, and any edits made to them.

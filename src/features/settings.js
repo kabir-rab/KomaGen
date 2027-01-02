@@ -1,4 +1,4 @@
-import { announceKey } from './keyCheck.js';
+import { announceKey, checkKey } from './keyCheck.js';
 import { saveApiKey } from './security.js';
 import { state } from './state.js';
 import { ART_STYLES, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, GENRES } from './config.js';
@@ -8,19 +8,58 @@ export function openInfoModal() { document.getElementById('infoModal')?.classLis
 
 export function closeInfoModal() { document.getElementById('infoModal')?.classList.add('hidden'); }
 
+// Moves on whenever the dialog opens or closes, so a key check that finishes late saves nothing.
+let settingsVisit = 0;
+let checkingKey = false;
+
+const KEY_PROBLEMS = {
+  invalid: 'Google didn’t accept that key, so nothing was saved. Your old key is still in place.',
+  unknown: 'Couldn’t reach Google to check the new key, so nothing was saved. Your old key is still in place. Check your connection and try again.',
+};
+
+function showSettingsState(checking, problem = '') {
+  checkingKey = checking;
+  const btn = document.getElementById('settingsSaveBtn');
+  btn.disabled = checking;
+  btn.textContent = checking ? 'Checking…' : 'Save Settings';
+  for (const id of ['apiKeyInput', 'textModelInput', 'imageModelInput']) document.getElementById(id).readOnly = checking;
+  const error = document.getElementById('settingsError');
+  error.textContent = problem;
+  error.classList.toggle('hidden', !problem);
+}
+
 export function openSettings() {
+  settingsVisit += 1;
+  showSettingsState(false);
   document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('textModelInput').value = state.textModel;
   document.getElementById('imageModelInput').value = state.imageModel;
   document.getElementById('settingsModal').classList.remove('hidden');
 }
 
-export function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+export function closeSettings() {
+  settingsVisit += 1;
+  showSettingsState(false);
+  document.getElementById('settingsModal').classList.add('hidden');
+}
 
-export function saveSettings() {
-  state.apiKey = document.getElementById('apiKeyInput').value.trim();
-  state.textModel = document.getElementById('textModelInput').value.trim() || DEFAULT_TEXT_MODEL;
-  state.imageModel = document.getElementById('imageModelInput').value.trim() || DEFAULT_IMAGE_MODEL;
+export async function saveSettings() {
+  if (checkingKey) return;
+  const apiKey = document.getElementById('apiKeyInput').value.trim();
+  const textModel = document.getElementById('textModelInput').value.trim() || DEFAULT_TEXT_MODEL;
+  const imageModel = document.getElementById('imageModelInput').value.trim() || DEFAULT_IMAGE_MODEL;
+  // Only a new key is checked: model names can be saved offline, and an emptied field removes the key.
+  if (apiKey && apiKey !== state.apiKey) {
+    const visit = settingsVisit;
+    showSettingsState(true);
+    const result = await checkKey(apiKey);
+    if (visit !== settingsVisit) return;
+    showSettingsState(false, KEY_PROBLEMS[result]);
+    if (result !== 'valid') return;
+  }
+  state.apiKey = apiKey;
+  state.textModel = textModel;
+  state.imageModel = imageModel;
   saveApiKey(state.apiKey).catch(() => addLog('warn', 'Settings', 'Could not save the key. It will last until you close the app.'));
   localStorage.setItem('komagen_text_model', state.textModel);
   localStorage.setItem('komagen_image_model', state.imageModel);

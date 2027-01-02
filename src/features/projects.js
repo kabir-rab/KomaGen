@@ -132,7 +132,11 @@ function capture() {
 const hasContent = (d) => Boolean(d.nameInput || d.descInput || d.hero?.image || d.hero?.originalImage || d.prompt || d.draft || d.cast?.length);
 
 // Long strings are pictures: their length and end are enough to tell them apart.
-const signature = (d) => JSON.stringify(d, (_, v) => (typeof v === 'string' && v.length > 2000 ? `${v.length}:${v.slice(-64)}` : v));
+// The hero's step is left out: merely looking at a project must not move it up the list.
+const signature = (d) => JSON.stringify(d, (key, v) => {
+  if (key === 'heroStep') return undefined;
+  return typeof v === 'string' && v.length > 2000 ? `${v.length}:${v.slice(-64)}` : v;
+});
 
 let current = null; // the open project's record, unpacked
 let lastSignature = '';
@@ -153,10 +157,12 @@ export function saveActive() {
     const record = current || newRecord();
     const before = record.data?.hero?.originalImage;
     const next = { ...record, data: structuredClone(data), comics: structuredClone(state.comics), updatedAt: Date.now() };
-    await put(next);
+    await run('readwrite', (s) => s.put(pack(next)));
     current = next;
     state.projectId = next.id;
     lastSignature = sig;
+    // Only now, so that what is drawn again reads the record just saved.
+    notifyProjects();
     // A photo the user removed must not linger in the copy kept for older versions.
     if (before && data.hero?.originalImage !== before) await purgeLegacyPhoto(before);
     return true;
@@ -282,11 +288,17 @@ export async function deleteProject(id) {
   notifyProjects();
 }
 
+/** Gives a project a name of the user's own; an empty one returns it to the automatic name. Without an id, names the open screens' project. */
 export async function renameProject(id, name) {
   const clean = String(name || '').replace(/[<>]/g, '').trim().slice(0, 60);
-  if (state.projectId === id && current) {
-    await queue;
-    current.customName = clean;
+  if (!id || (state.projectId === id && current)) {
+    // In the save queue, so that a save already being written cannot undo the name.
+    queue = queue.then(() => {
+      if (current) current = { ...current, customName: clean };
+      // Nothing saved yet: a name is reason enough to start the project.
+      else if (clean) current = newRecord(null, clean);
+      return true;
+    });
     await saveActive();
     return;
   }

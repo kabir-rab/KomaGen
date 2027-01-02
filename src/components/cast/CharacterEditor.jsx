@@ -130,11 +130,11 @@ export default function CharacterEditor({ editing, character, styleName, heroNam
           <div id="cast-step-2" className="hero-step-panel space-y-3">
             <Heading title="Choose Creation Mode">How would you like to bring them to life?</Heading>
             <div className="space-y-2.5 pt-1">
-              <button type="button" id="castModeText" onClick={() => onMode('text')} className={modeButton(true)}>
+              <button type="button" id="castModeText" aria-pressed={!upload} onClick={() => onMode('text')} className={modeButton(!upload)}>
                 <Icon name="pen-tool" />
                 <span>Text to Character</span>
               </button>
-              <button type="button" id="castModePicture" onClick={() => onMode('upload')} className={modeButton(false)}>
+              <button type="button" id="castModePicture" aria-pressed={upload} onClick={() => onMode('upload')} className={modeButton(upload)}>
                 <Icon name="image-plus" />
                 <span>Upload Image</span>
               </button>

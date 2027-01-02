@@ -3,7 +3,7 @@ import { closeInfoModal } from '../../features/settings.js';
 
 const STEPS = [
   ['1-key', 'Add your key', 'Paste your Gemini API key and tap “Save and continue”.'],
-  ['2-project', 'Start a project', 'Tap “+ New project”.'],
+  ['2-project', 'Start a project', 'Tap “+ New project”. Tap its name or the pencil to rename it.'],
   ['3-hero', 'Make your hero', 'On the Hero tab, name them, then describe them or upload a picture you have permission to use.'],
   ['4-cast', 'Add your cast (optional)', 'On the Cast tab, tap “+ Add character” for villains, friends or pets.'],
   ['5-story', 'Write the story', 'On the Story tab, type your idea, tap “Draft Storyline”, check it, then tap “Confirm & create scenes”.'],

@@ -19,22 +19,24 @@ export const roleOf = (value) => {
   return CHARACTER_ROLES.includes(role) ? role : 'other';
 };
 
-// What the scenes are written from, with every character under the name the story's text uses. Looks are not
-// part of it: they only affect drawing, so changing them never means writing the scenes again.
+// What the scenes are written from, with every character under the name the story's text uses. Looks, the art
+// style and the reading direction are not part of it: they only affect drawing, so changing them never means
+// writing the scenes again.
 function keyOf(draft) {
   const supporting = (draft?.characters?.supporting || [])
     .map((c) => ({ name: c.written || c.name, role: c.role }))
     .filter((c) => c.name);
   const cast = { hero: { name: sanitizeHeroName(state.hero?.name || 'Hero').name }, supporting };
-  return JSON.stringify([draft?.synopsis, cast, state.pageCount, state.genreId, state.styleId, state.isRTL]);
+  return JSON.stringify([draft?.synopsis, cast, state.pageCount, state.genreId]);
 }
 
-// Keys saved earlier also held the hero's description.
+// Keys saved earlier also held the hero's description, and ended with the art style and reading direction.
+// Those two are dropped only while they match: scenes that were out of date because of them stay so.
 function upgradeKey(draft) {
   if (!draft.scenesKey) return;
   const parts = JSON.parse(draft.scenesKey);
-  if (parts[1]?.hero?.description === undefined) return;
   delete parts[1].hero.description;
+  if (parts.length === 6 && parts[4] === state.styleId && parts[5] === state.isRTL) parts.length = 4;
   draft.scenesKey = JSON.stringify(parts);
 }
 
@@ -95,7 +97,9 @@ export function sceneKey() {
 /** True only when there are scenes and nothing they were written from has changed. */
 export function hasStoryDraft() {
   if (!state.draftScript?.pages?.length) return false;
-  return state.draftScript.scenesKey === sceneKey();
+  // The key first, as taking it brings a saved one up to date.
+  const key = sceneKey();
+  return state.draftScript.scenesKey === key;
 }
 
 // comic.js asks this before drawing. Scenes are never made up here: they must exist and be current.

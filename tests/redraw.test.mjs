@@ -177,10 +177,24 @@ test('a new art style or print quality means drawing everything', async () => {
     await page.click('#printQualityToggle');
     assert.deepEqual(await statuses(page), [DRAWN, DRAWN, DRAWN]);
 
-    await page.evaluate(() => { window.state.styleId = 'seinen'; });
-    await keepScenes(page);
+    // Neither makes the scenes stale: they are shown as they are, marked for drawing.
+    const onPlot = async (change) => {
+      await page.click('text=Edit Plot');
+      await page.waitForSelector('#story-step-1:not(.hidden)');
+      await change();
+      await page.click('#storyStepBtn3');
+      await page.waitForSelector('#story-step-3:not(.hidden)');
+    };
+    await onPlot(() => page.click('#rtlToggleBtn'));
+    assert.deepEqual(await statuses(page), [EDITED, EDITED, EDITED]);
+    assert.match(await page.textContent('#redrawNote'), /the reading direction/);
+    await onPlot(() => page.click('#rtlToggleBtn'));
+    assert.deepEqual(await statuses(page), [DRAWN, DRAWN, DRAWN]);
+
+    await onPlot(() => page.selectOption('#styleSelect', 'seinen'));
     assert.deepEqual(await statuses(page), [EDITED, EDITED, EDITED]);
     assert.match(await page.textContent('#redrawNote'), /the art style/);
+    assert.equal(await page.textContent('#genComicBtn'), 'Redraw the whole comic · 4 images');
     await page.evaluate(() => window.renderChangedPages());
     const before = app.gemini.requests.length;
     await page.click('#genComicBtn');

@@ -8,6 +8,7 @@ import { escapeHtml } from './security.js';
 import { addStoryMember, castMember, isLocked, isNewFromStory, looksFromPicture, memberById, removeMember, updateMember } from './castStore.js';
 import { editCharacter, editHero, newCharacter } from './editLink.js';
 import { expectNewCharacter } from './roster.js';
+import { confirmAction } from './settings.js';
 import { hasStoryDraft, roleOf, sceneKey, setStoryStep, storyCharacters, syncDraftFromInputs, updateComicGate } from './gates.js';
 
 // Step 1 writes the storyline (title, synopsis, characters). Step 2, once confirmed, writes the scenes.
@@ -294,6 +295,10 @@ export async function createScenes() {
     addLog('warn', 'Story', 'Give your comic a title and a storyline summary first.');
     document.getElementById(draft.title ? 'draftSynopsisInput' : 'draftTitleInput').focus();
     return;
+  }
+  if (draft.pages?.length) {
+    const ok = await confirmAction('Recreate scenes', 'New scenes will replace the ones you have. Any edits you made to the pages will be lost.', 'Recreate scenes');
+    if (!ok || state.draftScript !== draft) return;
   }
   await busy('createScenesBtn', 'Creating scenes...', 'Writing Scenes', async () => {
     const key = sceneKey();

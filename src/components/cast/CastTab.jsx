@@ -45,18 +45,12 @@ export default function CastTab() {
     };
   }, []);
 
-  // A drawn character opens on their portrait; anyone else where there is something left to do.
-  const firstStep = (c) => {
-    if (!c?.name) return 1;
-    if (c.portrait) return 4;
-    return c.photo || c.mode || c.description ? 3 : 2;
-  };
-
+  // A character with a name opens on Mode; a new or unnamed one on Name.
   const open = (id) => {
     const c = id ? getCharacter(id) : null;
     const form = { name: c?.name || '', role: c?.role || 'other', description: c?.description || '' };
     setEditing({
-      id: id || crypto.randomUUID(), created: !id, original: form.name, step: firstStep(c), form,
+      id: id || crypto.randomUUID(), created: !id, original: form.name, step: form.name ? 2 : 1, form,
       kind: c?.kind || 'person', mode: c?.mode || '', picks: {}, change: '', note: '',
     });
     window.scrollTo(0, 0);

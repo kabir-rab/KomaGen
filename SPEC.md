@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.51.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.52.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -33,19 +33,19 @@ Shown at launch: the pencil ring around the app icon, a status line and the vers
 Every wait uses the same **pencil ring**: a pencil draws a ring, which fills instead where the amount of work is known. AI waits show it around a changing emoji, with one changing line and a count such as "Page 2 of 3" (the title is for screen readers only). Importing and building PDFs show the page count and fill the ring. The title page wait and the "Checking…" messages use a small ring. With reduced motion the ring only fades.
 
 ### Key lock screen
-Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again. The Settings dialog stores the key it is given and then checks it: a rejected one locks the app.
+Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again. The Settings dialog also checks a changed key before saving: if rejected or Google cannot be reached, nothing is saved, the old key stays and the dialog says why (button "Checking…"; a result arriving after the dialog closed is ignored). An unchanged key saves offline; an emptied one removes the key and locks the app.
 
 ### Install arrow
 After the loading screen, if the app is not installed and can be, an arrow points to the visible **Get app** button with "Install KomaGen" and **Skip**. It never blocks use, hides while a dialog or menu is open, and never returns after Skip, Get app or installing.
 
 ### Projects
-The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". **New project** goes straight to the Hero screen. Opening a card shows its home, with **‹ Projects** (save and close) and **Rename**: 1 Hero (drawing and original photo), 2 Supporting cast (names and pictures), 3 Story (title and progress), 4 Comic (versions, **Read**). The original photo can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project".
+The app opens here. **+ New project**; cards newest first (picture, name, hero, pages, comic versions) with a menu: Rename, Duplicate (no comic versions), Delete (asks; comics stay in the Library). Total size, "Saved on this device only". **New project** goes straight to the Hero screen. Opening a card shows its home, with **‹ Projects** (save and close): 1 Hero (drawing and original photo), 2 Supporting cast (names and pictures), 3 Story (title and progress), 4 Comic (versions, **Read**). The original photo can be viewed, replaced, downloaded or deleted. A project is made on **New project** or on first content; an empty unnamed one is removed on closing. Name: the user's, else story title, else "<hero>'s project", else "Untitled project". On the project page and in the bar above Hero, Cast and Story, tapping the name or the pencil beside it opens Rename, even before anything is saved. Saving it unchanged keeps the automatic name; clearing it returns to automatic.
 
 ### Step bar (hero and cast)
 Both editors head with four buttons, **Name · Mode · Create · Customise**. The current step is highlighted and numbered, completed steps show a tick, and every step the data allows is tappable. Later steps also have **Back to …**. Going back changes nothing until **Generate**. With a drawing, step 3 says "Portrait kept" and offers **Keep this one → Customise**, and its button reads **Generate again (1 image)**. **Undo** also restores a drawing replaced by a redraw (the last five, saved with the project) and never restores a removed photo. The hero's Finalize step counts as part of Customise.
 
 ### Supporting cast (optional)
-**List:** "Supporting cast" with, for each character, a picture (portrait, else uploaded picture, else initial; tap to enlarge), name, role and source ("From an uploaded picture", "From a description" or "From the storyline", plus "portrait out of date"); then **+ Add character** and **Continue to story →**. Opening a drawn character goes to step 4; one with a picture, mode or description to step 3; a named one to step 2; a new one to step 1.
+**List:** "Supporting cast" with, for each character, a picture (portrait, else uploaded picture, else initial; tap to enlarge), name, role and source ("From an uploaded picture", "From a description" or "From the storyline", plus "portrait out of date"); then **+ Add character** and **Continue to story →**. Opening a named character, from this list or a story card, goes to step 2 (Mode) with the current choice highlighted; a new or unnamed one to step 1. Nothing is removed by opening. The hero follows the same rule from the story card, project page and Hero tab.
 
 **Editor**, mirroring the hero's, with a preview stage above:
 1. Name (at most 40 characters), role (**Villain**, **Ally** or **Other**) and **Person** or **Pet**. A name already used by the hero or another character is warned about.
@@ -76,13 +76,13 @@ Screen readers hear "Step N of 5 · …". Steps above 1 need a valid name; Custo
 A reset button asks, then clears the story.
 
 1. **Plot:** text box with live safety warning, genre chips, art style list, page count 1 to 4 (default 2), right-to-left switch, **Draft Storyline →**.
-2. **Storyline:** editable title and summary, then **Characters in this story** as cards with no text inputs. The hero's card comes first, marked "Your hero". Each supporting card shows picture, name, role, a line saying where the look comes from ("Real likeness from picture", "From picture", "From the story: …", "Your description: …" or "No description yet", then any changes made) and **New** for a story-invented character that nobody has edited or drawn. Tapping a card opens that character's editor with **← Back to story**; a drawn hero opens at Customise. Each supporting card has **Remove from story** (they stay in the Cast, and a new draft leaves them out); below are **+ Add from Cast** and **+ New character**. Then **← Edit Original Plot**, **Re-draft** and **Confirm & create scenes →** (**View scenes →** when nothing changed, **Confirm & recreate scenes →** when stale). Characters the story invents join the Cast at once with the story's description.
+2. **Storyline:** editable title and summary, then **Characters in this story** as cards with no text inputs. The hero's card comes first, marked "Your hero". Each supporting card shows picture, name, role, a line saying where the look comes from ("Real likeness from picture", "From picture", "From the story: …", "Your description: …" or "No description yet", then any changes made) and **New** for a story-invented character that nobody has edited or drawn. Tapping a card opens that character's editor with **← Back to story**; characters open at Mode. Each supporting card has **Remove from story** (they stay in the Cast, and a new draft leaves them out); below are **+ Add from Cast** and **+ New character**. Then **← Edit Original Plot**, **Re-draft** and **Confirm & create scenes →** (**View scenes →** when nothing changed, **Confirm & recreate scenes →** when stale). Characters the story invents join the Cast at once with the story's description.
 3. **Scenes:** the **Title page** card, then a card for each page.
    - **Title page card:** the current art (once there is a comic), **Who's on the cover** ticks (hero fixed; default also the first villain), **Redraw title page (1 image)** for the latest comic, and **What was sent**.
    - **Page card:** page number, layout name, grid, gutters and panels (camera, action, dialogue or "(silent)"). **Edit** makes one page's panels editable, with **Save** (word filter; every panel needs an action) and **Cancel**; the make buttons hide meanwhile.
    - **Who's in this page:** ticks under **In the scene** and **Everyone else in your Cast**, offering every cast member, with the hero fixed; **+ New character** opens the editor. **What was sent** lists the pictures that went with the drawn page.
 
-Changing the summary, the hero's name, who the supporting characters are or their roles, page count, genre, style or direction makes scenes stale: say so and block step 3 and generation until they are recreated. A new title, a change of anyone's looks, a rename made in the Cast, or a character added from a scene card does not.
+Changing the summary, the hero's name, who the supporting characters are or their roles, page count or genre makes scenes stale: say so and block step 3 and generation until they are recreated, asking first because page edits are lost. Art style and reading direction do not (they only change drawing). A new title, a change of anyone's looks, a rename made in the Cast, or a character added from a scene card does not.
 
 Below the scenes are a **Print quality** switch (off by default, remembered) and **Confirm & Generate Comic Pages**, enabled only with a hero picture and current scenes; otherwise say what is missing, with **Go to Hero**. Once there is a comic, pages show "Drawn" or "Edited – needs redraw", a note says what changed, and the buttons are **Redraw N changed pages · M images** (or **Save with the new title** / **Save the shorter comic · no images**) and **Redraw the whole comic · K images**.
 
@@ -968,6 +968,10 @@ export async function createScenes() {
     addLog('warn', 'Story', 'Give your comic a title and a storyline summary first.');
     document.getElementById(draft.title ? 'draftSynopsisInput' : 'draftTitleInput').focus();
     return;
+  }
+  if (draft.pages?.length) {
+    const ok = await confirmAction('Recreate scenes', 'New scenes will replace the ones you have. Any edits you made to the pages will be lost.', 'Recreate scenes');
+    if (!ok || state.draftScript !== draft) return;
   }
   await busy('createScenesBtn', 'Creating scenes...', 'Writing Scenes', async () => {
     const key = sceneKey();
