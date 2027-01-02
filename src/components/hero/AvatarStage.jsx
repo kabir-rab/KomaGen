@@ -19,12 +19,6 @@ export default function AvatarStage() {
             Avatar Preview
           </span>
         </div>
-        <div id="avatarGenSpinner" className="hidden absolute inset-0 bg-[#0A0A0C]/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 z-20">
-          <div className="w-9 h-9 rounded-full border-2 border-[#7C5CFC]/30 border-t-[#7C5CFC] animate-spin" />
-          <span className="text-[10px] font-medium text-[#d8b4fe]">
-            Generating...
-          </span>
-        </div>
       </div>
     </div>
   );

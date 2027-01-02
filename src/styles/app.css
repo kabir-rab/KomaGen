@@ -160,18 +160,6 @@ main:has(#tab-read:not(.hidden)) {
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-@keyframes loaderOrbit {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(180deg) scale(1.06); }
-  100% { transform: rotate(360deg) scale(1); }
-}
-@keyframes loaderFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
-}
-.loader-ring { animation: loaderOrbit 2.4s linear infinite; }
-.loader-float { animation: loaderFloat 1.8s ease-in-out infinite; }
-
 /* Shorter screens: less room around the cover and the end card. */
 @media (max-height: 700px) {
   .reader-shell .reader-title { padding-top: 48px; padding-bottom: 92px; gap: 8px; }

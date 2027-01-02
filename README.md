@@ -9,7 +9,7 @@
 
 KomaGen is a free, open-source manga studio that runs in your browser. Create a hero, write a story and turn it into illustrated manga pages with Google’s Gemini AI.
 
-**Version 1.0.0-beta.39.** Beta: expect some rough edges.
+**Version 1.0.0-beta.40.** Beta: expect some rough edges.
 
 **[Open KomaGen](https://kabir-rab.github.io/KomaGen/)**
 
@@ -36,7 +36,7 @@ Making short personal comics without needing to draw: for fun, storyboarding ide
 - **iPhone and iPad:** open the site in Safari, tap **Share**, then **Add to Home Screen**.
 
 ## Updates
-KomaGen checks for a new version when it opens. If you are in the middle of something, it shows **Update ready** and waits for you. You can also check from the settings cog, under **About**.
+KomaGen checks for a new version when it opens. If there is one, the start screen shows it downloading and then restarts. On a slow connection, tap **Continue without waiting**. If an update arrives while you are using the app, a small banner shows it downloading, then **Update ready**. It never reloads over work in progress. You can also check from the settings cog, under **About**.
 
 If you used a version before beta.28, close every KomaGen tab or the installed app once, then open it again.
 

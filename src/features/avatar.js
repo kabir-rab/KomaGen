@@ -357,56 +357,15 @@ export function updateHeroTrait(key, val, btnEl) {
   }
   // Always populate/update the prompt box with the combined preset + custom text
   syncPresetIntoPromptBox();
-  // Without a key the drawn preview stands in for a picture; with one, the real picture stays.
-  if (state.heroHasGenerated && !state.apiKey) {
-    state.hero.isSvgPreview = true;
-    renderHero();
-  }
 }
 
 export async function runHeroGeneration(mode) {
-  // If user has an API key configured, use the real Gemini generation flow
-  if (state.apiKey) {
-    if (mode === 'photo' && !state.hero?.originalImage) return;
-    // Stay on this step if generation failed.
-    if (!(await generateHero(mode))) return;
-    state.heroHasGenerated = true;
-    if (state.hero) state.hero.isSvgPreview = false;
-    setHeroStep(4);
-    return;
-  }
-
-  // Prototype simulation: brief loading spinner + dynamic SVG avatar + smooth dual->focused transition
-  const spinner = document.getElementById('avatarGenSpinner');
-  const btn = mode === 'photo' ? document.getElementById('convertPhotoBtn')
-    : mode === 'edit' ? document.getElementById('applyEditBtn')
-    : document.getElementById('genHeroBtn');
-  if (spinner) spinner.classList.remove('hidden');
-  if (btn) btn.disabled = true;
-
-  await new Promise(r => setTimeout(r, 850));
-
-  state.heroTraits.seed = (state.heroTraits.seed || 0) + 1;
-  const name = (document.getElementById('heroName')?.value || state.hero?.name || '').trim();
-  const svgStr = buildCharacterSVG(state.heroTraits, name);
-  const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgStr)));
-  state.hero = {
-    ...(state.hero || {}),
-    name,
-    description: document.getElementById('heroDesc')?.value || '',
-    image: svgDataUrl,
-    sourceLabel: mode === 'photo' ? 'Photo Match' : mode === 'edit' ? 'Updated' : 'Generated',
-    isSvgPreview: true
-  };
+  if (mode === 'photo' && !state.hero?.originalImage) return;
+  // Stay on this step if generation failed.
+  if (!(await generateHero(mode))) return;
   state.heroHasGenerated = true;
-  await persistHero();
-
-  if (spinner) spinner.classList.add('hidden');
-  if (btn) btn.disabled = false;
-
-  if (state.heroStep === 3) setHeroStep(4);
-  else renderHero();
-  addLog('info', 'HeroStudio', `Generated prototype preview (${mode}).`);
+  if (state.hero) state.hero.isSvgPreview = false;
+  setHeroStep(4);
 }
 
 export async function downloadHeroCard() {

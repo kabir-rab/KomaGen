@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { importPdf, MAX_FILE_MB, MAX_PAGES } from '../../features/pdfImport.js';
+import { hideLoaderOverlay, setLoaderProgress, showLoaderOverlay } from '../../features/loader.js';
 
 export default function ImportPdf() {
   const input = useRef(null);
@@ -12,12 +13,17 @@ export default function ImportPdf() {
     if (!file) return;
     setMessage({ text: '', error: false });
     setBusy('Opening…');
+    showLoaderOverlay('Importing PDF', { emoji: '📥', line: 'Importing PDF' });
     try {
-      const title = await importPdf(file, (n, total) => setBusy(`Importing page ${n} of ${total}…`));
+      const title = await importPdf(file, (n, total, done) => {
+        setBusy(`Importing page ${n} of ${total}…`);
+        setLoaderProgress(done, total, `Importing page ${n} of ${total}`);
+      });
       setMessage({ text: `Added “${title}” to your library.`, error: false });
     } catch (e) {
       setMessage({ text: e.message, error: true });
     } finally {
+      hideLoaderOverlay();
       setBusy('');
     }
   };

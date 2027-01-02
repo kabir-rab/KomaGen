@@ -85,7 +85,7 @@ async function readPdf(file, onProgress) {
 
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
-      onProgress(n, doc.numPages);
+      onProgress(n, doc.numPages, n - 1);
       const page = await doc.getPage(n);
       const { viewport, width, height } = isBook ? await artViewport(pdfjs, page) : wholeViewport(page);
       const canvas = document.createElement('canvas');
@@ -95,6 +95,8 @@ async function readPdf(file, onProgress) {
       // JPEG, because every browser can write it and the PDF export can read it.
       pages.push(canvas.toDataURL('image/jpeg', 0.85));
     }
+
+    onProgress(doc.numPages, doc.numPages, doc.numPages);
 
     const cover = hasCover ? { finished: pages.shift() } : null;
     const title = cleanTitle(info.Title) || cleanTitle(file.name.replace(/\.pdf$/i, '')) || 'Imported comic';

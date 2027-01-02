@@ -1,6 +1,6 @@
 # KomaGen: specification
 
-**Version 1.0.0-beta.39.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
+**Version 1.0.0-beta.40.** This describes the app fully enough for a developer or an AI model to build it again from scratch. Data and prompts in the appendix are copied from the code by `npm run spec`.
 
 ## 1. Product
 
@@ -24,10 +24,13 @@ Dark only. Background `#0A0A0C`, cards `#141418`, borders white at 10%, accent `
 ### Always present
 - **Header:** icon and name "KomaGen" (no version), **Get app** (when it applies), **How it works** (i), **Settings** (cog) with a red count of unread errors.
 - **Bottom navigation:** Hero, Create, Library, Read.
-- **Banners:** storage nearly full, content filtered, rate limited (60-second countdown), update ready. Each can be dismissed or acted on.
+- **Banners:** storage nearly full, content filtered, rate limited (60-second countdown), downloading new version (small ring), update ready. Each can be dismissed or acted on.
 
 ### Loading screen
-Shown at launch: icon and "Checking for updates…". Closes at once when offline or when there is no update, and after 3 seconds at most.
+Shown at launch: the pencil ring around the app icon, a status line and the version. A static copy in `index.html` shows before React loads. Status: "Checking for updates…", "Downloading new version…", "Restarting…". Closes at once when offline or when there is no update; checking alone takes at most 3 seconds. It stays during a download, with **Continue without waiting**, after which the normal update rules apply. A restart that never happens is abandoned after 5 seconds. It fades into the app.
+
+### Waiting
+Every wait uses the same **pencil ring**: a pencil draws a ring, which fills instead where the amount of work is known. AI waits show it around a changing emoji, with one changing line and a count such as "Page 2 of 3" (the title is for screen readers only). Importing and building PDFs show the page count and fill the ring. The title page wait and the "Checking…" messages use a small ring. With reduced motion the ring only fades.
 
 ### Key lock screen
 Covers the app and makes it inert until Google accepts a key. Title "Add your Gemini API key", link to Google AI Studio, password field, **Save and continue**, and **Get app**. The key is checked with `GET {models}?pageSize=1` and header `x-goog-api-key`: 200 or 429 is valid; 400, 401 or 403 invalid; anything else unknown. A new key is saved only if valid. A key saved earlier still opens the app when Google cannot be reached. A rejected key, or removing it, locks the app again.

@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { checkForUpdate, isUpdateReady, reloadNow, subscribe } from '../../pwa/update.js';
 import { IS_BETA, RELEASE_DATE, VERSION } from '../../appInfo.js';
+import PencilRing from '../layout/PencilRing.jsx';
 
 const Section = ({ title, children }) => (
   <section>
@@ -60,7 +61,10 @@ function UpdateCheck() {
       <button type="button" disabled={status === 'checking'} onClick={ready ? reloadNow : check} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-semibold disabled:opacity-50">
         {ready ? 'Reload' : 'Check for updates'}
       </button>
-      <p role="status">{UPDATE_STATUS[status]}</p>
+      <p role="status" className="flex items-center gap-2">
+        {status === 'checking' && <PencilRing size={18} />}
+        {UPDATE_STATUS[status]}
+      </p>
     </div>
   );
 }

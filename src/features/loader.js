@@ -10,7 +10,8 @@ export const FUN_LOADER_LINES = [
 
 export let _loaderCycle = null;
 
-export function showLoaderOverlay(title = 'Generating Magic') {
+/** `still` ({ emoji, line }) replaces the rotating art lines, for waits that draw nothing. */
+export function showLoaderOverlay(title = 'Generating Magic', still) {
   const overlay = document.getElementById('loaderOverlay');
   const titleEl = document.getElementById('loaderTitle');
   const msgEl = document.getElementById('loaderMessage');
@@ -24,9 +25,15 @@ export function showLoaderOverlay(title = 'Generating Magic') {
     if (msgEl) msgEl.textContent = item.msg;
     i++;
   };
-  tick();
-  if (_loaderCycle) clearInterval(_loaderCycle);
-  _loaderCycle = setInterval(tick, 1700);
+  if (_loaderCycle) { clearInterval(_loaderCycle); _loaderCycle = null; }
+  if (still) {
+    if (emojiEl) emojiEl.textContent = still.emoji;
+    if (msgEl) msgEl.textContent = still.line;
+  } else {
+    tick();
+    _loaderCycle = setInterval(tick, 1700);
+  }
+  setLoaderProgress();
   overlay.classList.remove('hidden');
 }
 
